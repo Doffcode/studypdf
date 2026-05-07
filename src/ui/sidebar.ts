@@ -1,4 +1,4 @@
-import type { DocRecord, DocType } from '../store/db';
+import type { DocRecord } from '../store/db';
 
 export interface SidebarHandlers {
   onSelect: (id: string) => void;
@@ -10,8 +10,6 @@ export interface SidebarApi {
   setDocs(docs: DocRecord[]): void;
   setActive(id: string | null): void;
 }
-
-const TYPE_LETTER: Record<DocType, string> = { ml: 'M', cs: 'C', math: 'X', lecture: 'L' };
 
 export function buildSidebar(parent: HTMLElement, handlers: SidebarHandlers): SidebarApi {
   parent.innerHTML = '';
@@ -62,12 +60,7 @@ export function buildSidebar(parent: HTMLElement, handlers: SidebarHandlers): Si
       titleEl.className = 'doc-item-title';
       titleEl.textContent = doc.title || 'Untitled';
 
-      const letter = document.createElement('span');
-      letter.className = 'doc-item-type';
-      letter.dataset['type'] = doc.type;
-      letter.textContent = TYPE_LETTER[doc.type];
-
-      main.append(titleEl, letter);
+      main.append(titleEl);
       main.addEventListener('click', () => handlers.onSelect(doc.id));
 
       const del = document.createElement('button');

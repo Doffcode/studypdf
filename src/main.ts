@@ -10,7 +10,6 @@ import { createEditor, type EditorHandle } from './editor/editor';
 import { FrameBridge } from './preview/frame-bridge';
 import { render as renderMarkdown } from './preview/pipeline';
 import { bundleForExport } from './preview/bundle-for-export';
-import { suggestType } from './types/detector';
 import {
   listDocs, getDoc, createDoc, updateDoc, deleteDoc, restoreDoc,
   lastOpened, touchOpened, deriveTitle,
@@ -131,14 +130,6 @@ async function boot(): Promise<void> {
   // ---------- Behaviour ----------
 
   const previewPending = debounce((content: string) => {
-    // Type detection (only when not locked)
-    const nextType = suggestType(content, currentDoc.type, currentDoc.typeLocked);
-    if (nextType !== currentDoc.type) {
-      currentDoc = { ...currentDoc, type: nextType };
-      bridge.setAttr('data-doctype', nextType);
-      toolbar.setType(nextType, !currentDoc.typeLocked);
-    }
-    // Title from H1 or first line
     const title = deriveTitle(content);
     if (title !== currentDoc.title) {
       currentDoc = { ...currentDoc, title };

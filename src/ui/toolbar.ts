@@ -83,7 +83,9 @@ export function buildToolbar(parent: HTMLElement, handlers: ToolbarHandlers): To
   exportBtn.textContent = 'Export PDF';
   exportBtn.addEventListener('click', handlers.onExport);
 
-  right.append(typeWrap, exportBtn);
+  // Type chip intentionally not appended — single rendering pipeline handles all content.
+  void typeWrap;
+  right.append(exportBtn);
 
   parent.append(left, right);
 
