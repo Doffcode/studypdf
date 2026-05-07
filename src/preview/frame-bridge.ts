@@ -1,12 +1,15 @@
 export type BridgeMessage =
   | { type: 'render'; html: string }
-  | { type: 'set-attr'; name: string; value: string };
+  | { type: 'set-attr'; name: string; value: string }
+  | { type: 'get-html'; id: string };
 
 export class FrameBridge {
   private readonly iframe: HTMLIFrameElement;
   private ready = false;
   private queue: BridgeMessage[] = [];
   private readyResolvers: Array<() => void> = [];
+  private htmlWaiters = new Map<string, (html: string) => void>();
+  private idCounter = 0;
 
   constructor(iframe: HTMLIFrameElement) {
     this.iframe = iframe;
@@ -16,12 +19,18 @@ export class FrameBridge {
   private onMessage = (e: MessageEvent): void => {
     if (e.source !== this.iframe.contentWindow) return;
     const msg = e.data;
-    if (msg && typeof msg === 'object' && msg.type === 'ready') {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'ready') {
       this.ready = true;
       const flushed = this.queue.splice(0);
       flushed.forEach((m) => this.post(m));
-      const resolvers = this.readyResolvers.splice(0);
-      resolvers.forEach((r) => r());
+      this.readyResolvers.splice(0).forEach((r) => r());
+    } else if (msg.type === 'html-response' && typeof msg.id === 'string') {
+      const waiter = this.htmlWaiters.get(msg.id);
+      if (waiter) {
+        this.htmlWaiters.delete(msg.id);
+        waiter(typeof msg.html === 'string' ? msg.html : '');
+      }
     }
   };
 
@@ -45,6 +54,21 @@ export class FrameBridge {
   whenReady(): Promise<void> {
     if (this.ready) return Promise.resolve();
     return new Promise((r) => this.readyResolvers.push(r));
+  }
+
+  getHtml(timeoutMs = 30_000): Promise<string> {
+    const id = `req-${++this.idCounter}`;
+    return new Promise((resolve, reject) => {
+      const timer = window.setTimeout(() => {
+        this.htmlWaiters.delete(id);
+        reject(new Error('getHtml: iframe did not respond in time'));
+      }, timeoutMs);
+      this.htmlWaiters.set(id, (html) => {
+        window.clearTimeout(timer);
+        resolve(html);
+      });
+      this.send({ type: 'get-html', id });
+    });
   }
 
   destroy(): void {

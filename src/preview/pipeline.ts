@@ -4,6 +4,8 @@ import footnote from 'markdown-it-footnote';
 import attrs from 'markdown-it-attrs';
 import taskLists from 'markdown-it-task-lists';
 import DOMPurify from 'dompurify';
+import katexPlugin from './plugins/katex';
+import svgAndFencesPlugin from './plugins/svg-and-fences';
 
 const md = new MarkdownIt({
   html: false,
@@ -26,9 +28,9 @@ md.use(attrs, {
   allowedAttributes: ['id', 'class', 'width', 'height', 'align', 'colspan', 'rowspan', 'data-doctype'],
 });
 md.use(taskLists, { enabled: true, label: false });
+md.use(katexPlugin);
+md.use(svgAndFencesPlugin);
 
-// External links open safely (Phase 1: links inside the iframe are anchors only,
-// but if any href slips through it should not bypass sandbox).
 const defaultLinkOpen =
   md.renderer.rules['link_open'] ??
   ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
@@ -44,11 +46,21 @@ md.renderer.rules['link_open'] = (tokens, idx, options, env, self) => {
   return defaultLinkOpen(tokens, idx, options, env, self);
 };
 
+// DOMPurify config: allow KaTeX's MathML output, SVG, and the data-src attribute
+// used for the Mermaid placeholder.
+const ADD_TAGS = [
+  'math', 'mrow', 'mi', 'mo', 'mn', 'msup', 'msub', 'mfrac', 'msqrt', 'mroot',
+  'mtext', 'mspace', 'munder', 'mover', 'munderover', 'mtable', 'mtr', 'mtd',
+  'semantics', 'annotation', 'mstyle', 'mpadded', 'menclose',
+];
+const ADD_ATTR = ['target', 'rel', 'data-src', 'aria-hidden', 'xmlns', 'encoding'];
+
 export function render(markdown: string): string {
   const raw = md.render(markdown);
   const clean = DOMPurify.sanitize(raw, {
     USE_PROFILES: { html: true, svg: true, svgFilters: true, mathMl: true },
-    ADD_ATTR: ['target', 'rel'],
+    ADD_TAGS,
+    ADD_ATTR,
   });
   return typeof clean === 'string' ? clean : String(clean);
 }
