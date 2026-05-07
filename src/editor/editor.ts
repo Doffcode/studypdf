@@ -1,5 +1,6 @@
 import { EditorState, type Extension } from '@codemirror/state';
 import { EditorView, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection } from '@codemirror/view';
+import { imagePasteAndDrop } from './image-paste';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { keymap } from '@codemirror/view';
 import { syntaxHighlighting, defaultHighlightStyle, bracketMatching, indentOnInput } from '@codemirror/language';
@@ -42,6 +43,7 @@ export function createEditor(opts: EditorOptions): EditorHandle {
     markdownExtension(),
     keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
     appKeymap(opts.actions),
+    imagePasteAndDrop(),
     EditorView.lineWrapping,
     EditorView.theme({
       '&': { height: '100%', fontSize: '14px' },

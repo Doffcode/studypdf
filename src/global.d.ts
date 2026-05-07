@@ -17,5 +17,10 @@ interface Window {
     ) => Promise<{ ok: boolean; path?: string; error?: string }>;
     revealInFolder: (filePath: string) => Promise<{ ok: boolean }>;
     getPlatform: () => Promise<string>;
+    images: {
+      save: (data: Uint8Array, mime: string) => Promise<{ ok: boolean; id?: string; error?: string }>;
+      read: (id: string) => Promise<{ ok: boolean; data?: Uint8Array; mime?: string; error?: string }>;
+      delete: (id: string) => Promise<{ ok: boolean; error?: string }>;
+    };
   };
 }

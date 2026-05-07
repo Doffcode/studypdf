@@ -243,7 +243,7 @@ async function boot(): Promise<void> {
       // Pull the iframe's currently-rendered DOM (Mermaid SVGs + KaTeX
       // already in place) so the export bundle is fully static.
       const renderedHtml = await bridge.getHtml();
-      const bundle = bundleForExport(renderedHtml);
+      const bundle = await bundleForExport(renderedHtml);
       const suggested = deriveTitle(content, 'StudyPDF');
       const result = await window.api.exportPDF(bundle, suggested);
       if (result.ok && result.path) {

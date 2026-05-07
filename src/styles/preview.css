@@ -19,18 +19,31 @@ body {
 
 #root > *:first-child { margin-top: 0; }
 
-/* Headings */
+/* Headings — accent-colored hierarchy */
 h1, h2, h3, h4, h5, h6 {
   color: var(--text);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.25;
   margin: 1.6em 0 0.5em;
 }
-h1 { font-size: 2em;    border-bottom: 1px solid var(--border); padding-bottom: 0.3em; }
-h2 { font-size: 1.55em; border-bottom: 1px solid var(--border); padding-bottom: 0.25em; }
-h3 { font-size: 1.25em; }
-h4 { font-size: 1.05em; }
-h5, h6 { font-size: 1em; color: var(--text-muted); }
+h1 {
+  font-size: 2em;
+  border-bottom: 4px solid var(--accent);
+  padding-bottom: 0.35em;
+}
+h2 {
+  font-size: 1.55em;
+  border-bottom: 2px solid var(--accent-2);
+  padding-bottom: 0.25em;
+}
+h3 {
+  font-size: 1.25em;
+  border-left: 4px solid var(--accent-3);
+  padding-left: 0.6em;
+}
+h4 { font-size: 1.05em; color: var(--accent-4); }
+h5 { font-size: 1em; color: var(--accent-2); }
+h6 { font-size: 1em; color: var(--text-muted); }
 
 h1 .header-anchor, h2 .header-anchor, h3 .header-anchor,
 h4 .header-anchor, h5 .header-anchor, h6 .header-anchor {
@@ -51,19 +64,22 @@ strong { font-weight: 600; }
 em { font-style: italic; }
 hr {
   border: 0;
-  border-top: 1px solid var(--border);
+  height: 3px;
+  background: linear-gradient(to right, var(--accent), var(--accent-2), var(--accent-3), var(--accent-4));
+  border-radius: 2px;
   margin: 2em 0;
 }
 
-/* Code */
+/* Code — inline gets an accent-tinted chip; block stays Shiki-themed */
 code {
   font-family: var(--font-mono);
   font-size: 0.9em;
-  background: var(--code-bg);
-  color: var(--code-text);
+  background: var(--accent-soft);
+  color: var(--accent);
   padding: 0.15em 0.4em;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--code-border);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  font-weight: 500;
 }
 pre {
   font-family: var(--font-mono);
@@ -83,36 +99,48 @@ pre code {
   font-size: inherit;
 }
 
-/* Lists */
+/* Lists — accent-colored markers */
 ul, ol { padding-left: 1.6em; margin: 0 0 1em; }
 li { margin: 0.25em 0; }
+li::marker { color: var(--accent); font-weight: 700; }
+li li::marker { color: var(--accent-2); }
+li li li::marker { color: var(--accent-3); }
+li li li li::marker { color: var(--accent-4); }
 li > p { margin: 0.25em 0; }
 .task-list-item { list-style: none; margin-left: -1.6em; padding-left: 0; }
-.task-list-item input[type='checkbox'] { margin-right: 0.5em; }
+.task-list-item input[type='checkbox'] { margin-right: 0.5em; accent-color: var(--accent); }
 
-/* Tables */
+/* Tables — accent header, soft zebra body */
 table {
   border-collapse: collapse;
   width: 100%;
   margin: 1em 0;
   font-size: 0.95em;
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--border);
 }
 th, td {
   border: 1px solid var(--border);
-  padding: 8px 12px;
+  padding: 9px 12px;
   text-align: left;
   vertical-align: top;
 }
-th { background: var(--bg-alt); font-weight: 600; }
-tr:nth-child(2n) td { background: var(--bg-alt); }
+thead th {
+  background: var(--accent);
+  color: var(--accent-on);
+  font-weight: 600;
+  border-color: var(--accent);
+}
+tbody tr:nth-child(2n) td { background: var(--accent-soft); }
 
-/* Blockquote */
+/* Blockquote — accent left bar (callouts override this with their own colors) */
 blockquote {
-  border-left: 4px solid var(--border-strong);
+  border-left: 4px solid var(--accent);
   margin: 1em 0;
   padding: 0.4em 1em;
   color: var(--text-muted);
-  background: var(--bg-alt);
+  background: var(--accent-soft);
   border-radius: 0 var(--radius) var(--radius) 0;
 }
 blockquote > p:last-child { margin-bottom: 0; }
@@ -131,6 +159,103 @@ figcaption { color: var(--text-muted); font-size: 0.9em; margin-top: 0.5em; }
   color: var(--text-muted);
 }
 .footnote-ref { font-size: 0.85em; }
+
+/* Shiki dual-theme: each token carries --shiki-light and --shiki-dark CSS vars.
+   Single selector pair flips palettes between themes. */
+.shiki, .shiki span {
+  color: var(--shiki-light);
+  background-color: var(--shiki-light-bg);
+}
+[data-theme='dark'] .shiki, [data-theme='dark'] .shiki span {
+  color: var(--shiki-dark);
+  background-color: var(--shiki-dark-bg);
+}
+.shiki { padding: 14px 16px; border-radius: var(--radius); border: 1px solid var(--code-border); overflow-x: auto; font-family: var(--font-mono); font-size: 0.88em; line-height: 1.55; }
+
+/* Chart canvas wrapper */
+.chart {
+  margin: 1em 0;
+  display: flex;
+  justify-content: center;
+}
+.chart canvas { max-width: 100%; height: auto; }
+
+/* Image size shortcuts. Usage: ![alt](src){.s} / {.m} / {.l}
+   Plain ![alt](src) with no class gets natural size, capped at full width. */
+img.s, figure.s img { width: 30%; height: auto; }
+img.m, figure.m img { width: 50%; height: auto; }
+img.l, figure.l img { width: 80%; height: auto; }
+
+/* Alignment shortcuts. ![alt](src){.left} / {.right} / {.center} */
+img.left, figure.left { float: left; margin: 0 1em 0.5em 0; }
+img.right, figure.right { float: right; margin: 0 0 0.5em 1em; }
+img.center, figure.center { display: block; margin-left: auto; margin-right: auto; float: none; }
+
+/* Two or more images on the same paragraph (no blank line between) → row.
+   Tagged automatically by preview-entry.ts. */
+p.image-row {
+  display: flex;
+  gap: 1em;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  margin: 1em 0;
+}
+p.image-row > img { flex: 1 1 0; min-width: 0; max-width: 100%; height: auto; object-fit: contain; }
+/* Explicit width classes win over flex equal-share */
+p.image-row > img.s { flex: 0 0 auto; width: 30%; }
+p.image-row > img.m { flex: 0 0 auto; width: 50%; }
+p.image-row > img.l { flex: 0 0 auto; width: 80%; }
+
+/* Inline image group (legacy): ![alt](src){.inline-images} for explicit grouping */
+figure.inline-images {
+  display: flex;
+  gap: 1em;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+figure.inline-images > img { flex: 0 1 auto; }
+
+/* Callouts — `> [!note|tip|warning|danger|info]` */
+.callout {
+  position: relative;
+  margin: 1.2em 0;
+  padding: 0.85em 1.1em 0.85em 3em;
+  border-left: 4px solid;
+  border-radius: var(--radius);
+  background: var(--bg-alt);
+}
+.callout::before {
+  position: absolute;
+  left: 0.9em;
+  top: 0.85em;
+  font-size: 1em;
+  font-weight: 700;
+  line-height: 1;
+}
+.callout > :first-child { margin-top: 0; }
+.callout > :last-child  { margin-bottom: 0; }
+.callout-note    { background: var(--callout-note-bg);   border-color: var(--callout-note-border); }
+.callout-note::before    { content: '📝'; }
+.callout-tip     { background: var(--callout-tip-bg);    border-color: var(--callout-tip-border); }
+.callout-tip::before     { content: '💡'; }
+.callout-warning { background: var(--callout-warn-bg);   border-color: var(--callout-warn-border); }
+.callout-warning::before { content: '⚠️'; }
+.callout-danger  { background: var(--callout-danger-bg); border-color: var(--callout-danger-border); }
+.callout-danger::before  { content: '🚫'; }
+.callout-info    { background: var(--callout-info-bg);   border-color: var(--callout-info-border); }
+.callout-info::before    { content: 'ℹ️'; }
+
+/* Highlighted text — `==marker==` */
+mark {
+  background: var(--mark-bg);
+  color: inherit;
+  padding: 0 0.2em;
+  border-radius: 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
 
 /* Render error box (used by Phase 2 plugins; safe to ship now) */
 .render-error {

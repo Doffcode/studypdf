@@ -2,6 +2,11 @@
   "name": "studypdf",
   "version": "0.1.0",
   "description": "Local-first markdown editor with PDF export, optimized for study notes",
+  "author": {
+    "name": "Shiva",
+    "email": "avics20081@gmail.com"
+  },
+  "homepage": "https://github.com/local/studypdf",
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
@@ -18,6 +23,7 @@
     "@codemirror/theme-one-dark": "^6.1.2",
     "@codemirror/view": "^6.34.0",
     "@types/katex": "^0.16.8",
+    "chart.js": "^4.5.1",
     "dompurify": "3.2.4",
     "idb": "8.0.0",
     "katex": "^0.16.10",
@@ -26,7 +32,8 @@
     "markdown-it-attrs": "4.3.1",
     "markdown-it-footnote": "4.0.0",
     "markdown-it-task-lists": "2.1.1",
-    "mermaid": "^10.9.1"
+    "mermaid": "^10.9.1",
+    "shiki": "^1.29.2"
   },
   "devDependencies": {
     "@types/dompurify": "^3.0.5",

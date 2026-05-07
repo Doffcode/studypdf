@@ -6,6 +6,14 @@ const api = {
   revealInFolder: (filePath: string): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke('shell:reveal', filePath),
   getPlatform: (): Promise<NodeJS.Platform> => ipcRenderer.invoke('app:platform'),
+  images: {
+    save: (data: Uint8Array, mime: string): Promise<{ ok: boolean; id?: string; error?: string }> =>
+      ipcRenderer.invoke('images:save', { data, mime }),
+    read: (id: string): Promise<{ ok: boolean; data?: Uint8Array; mime?: string; error?: string }> =>
+      ipcRenderer.invoke('images:read', id),
+    delete: (id: string): Promise<{ ok: boolean; error?: string }> =>
+      ipcRenderer.invoke('images:delete', id),
+  },
 };
 
 contextBridge.exposeInMainWorld('api', api);

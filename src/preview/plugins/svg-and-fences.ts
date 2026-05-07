@@ -25,6 +25,12 @@ export default function svgAndFencesPlugin(md: MarkdownIt): void {
       return `<div class="mermaid-pending" data-src="${src}"><pre class="mermaid-fallback">${escapeHtml(token.content)}</pre></div>\n`;
     }
 
+    if (info === 'chart') {
+      // Placeholder. Iframe post-processor parses JSON config and instantiates Chart.js.
+      const cfg = encodeURIComponent(token.content);
+      return `<div class="chart-pending" data-config="${cfg}"></div>\n`;
+    }
+
     return defaultFence(tokens, idx, options, env, self);
   };
 }

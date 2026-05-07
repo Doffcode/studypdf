@@ -1,12 +1,55 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, protocol, shell, net } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs/promises';
+import crypto from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import { exportPDF } from './pdf-export';
 
 const VITE_DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL'];
 const isDev = !!VITE_DEV_SERVER_URL;
 
 let mainWindow: BrowserWindow | null = null;
+
+// Must run before app.whenReady() so the renderer can load <img src="idb-blob://...">.
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'idb-blob', privileges: { standard: true, secure: true, supportFetchAPI: true, bypassCSP: false } },
+]);
+
+const MIME_BY_EXT: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  bmp: 'image/bmp',
+};
+
+function extFromMime(mime: string): string {
+  const m = mime.toLowerCase();
+  if (m === 'image/jpeg') return 'jpg';
+  if (m === 'image/png') return 'png';
+  if (m === 'image/gif') return 'gif';
+  if (m === 'image/webp') return 'webp';
+  if (m === 'image/svg+xml') return 'svg';
+  if (m === 'image/bmp') return 'bmp';
+  return 'bin';
+}
+
+function mimeFromId(id: string): string {
+  const ext = id.includes('.') ? id.slice(id.lastIndexOf('.') + 1).toLowerCase() : '';
+  return MIME_BY_EXT[ext] ?? 'application/octet-stream';
+}
+
+function isSafeId(id: string): boolean {
+  return /^[A-Za-z0-9._-]+$/.test(id) && !id.includes('..');
+}
+
+async function imagesDir(): Promise<string> {
+  const dir = path.join(app.getPath('userData'), 'images');
+  await fs.mkdir(dir, { recursive: true });
+  return dir;
+}
 
 async function ensureExportDir(): Promise<string> {
   const dir = path.join(app.getPath('documents'), 'StudyPDF');
@@ -61,6 +104,54 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  protocol.handle('idb-blob', async (req) => {
+    // Match scheme + (//)*?  + id (everything up to /, ?, #, or end).
+    const m = req.url.match(/^idb-blob:\/*([^/?#]+)/i);
+    const id = m ? decodeURIComponent(m[1]!) : '';
+    if (!isSafeId(id)) {
+      console.warn('idb-blob: invalid id from url', req.url);
+      return new Response('invalid id', { status: 400 });
+    }
+    const dir = await imagesDir();
+    const file = path.join(dir, id);
+    try {
+      return await net.fetch(pathToFileURL(file).toString());
+    } catch (err) {
+      console.warn('idb-blob: fetch failed', file, err);
+      return new Response('not found', { status: 404 });
+    }
+  });
+
+  ipcMain.handle('images:save', async (_e, payload: { data: Uint8Array; mime: string }) => {
+    const ext = extFromMime(payload.mime || 'application/octet-stream');
+    const id = `${crypto.randomUUID()}.${ext}`;
+    const dir = await imagesDir();
+    await fs.writeFile(path.join(dir, id), Buffer.from(payload.data));
+    return { ok: true, id };
+  });
+
+  ipcMain.handle('images:read', async (_e, id: string) => {
+    if (!isSafeId(id)) return { ok: false, error: 'invalid id' };
+    const dir = await imagesDir();
+    try {
+      const buf = await fs.readFile(path.join(dir, id));
+      return { ok: true, data: new Uint8Array(buf), mime: mimeFromId(id) };
+    } catch (err) {
+      return { ok: false, error: (err as Error).message };
+    }
+  });
+
+  ipcMain.handle('images:delete', async (_e, id: string) => {
+    if (!isSafeId(id)) return { ok: false, error: 'invalid id' };
+    const dir = await imagesDir();
+    try {
+      await fs.unlink(path.join(dir, id));
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: (err as Error).message };
+    }
+  });
+
   ipcMain.handle('export:pdf', async (_e, payload: { html: string; suggestedName: string }) => {
     try {
       const dir = await ensureExportDir();

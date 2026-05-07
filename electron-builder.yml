@@ -13,4 +13,6 @@ linux:
     - deb
   category: Office
   synopsis: Local-first markdown editor with PDF export for study notes
+  maintainer: Shiva <avics20081@gmail.com>
+  icon: build/icon.png
 publish: null
