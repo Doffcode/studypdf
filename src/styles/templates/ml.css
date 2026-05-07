@@ -1,0 +1,11 @@
+/* ML / research — wider margins, slightly larger body for math legibility.
+   Phase 4: distinct typography stack and theorem flair. */
+[data-doctype='ml'] #root {
+  font-size: 15.5px;
+  max-width: 720px;
+}
+[data-doctype='ml'] h1 { font-size: 2.05em; }
+[data-doctype='ml'] h2 { font-size: 1.55em; }
+[data-doctype='ml'] blockquote {
+  border-left-color: var(--type-ml-fg);
+}

@@ -1,0 +1,16 @@
+appId: com.studypdf.app
+productName: StudyPDF
+asar: true
+directories:
+  output: release
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Office
+  synopsis: Local-first markdown editor with PDF export for study notes
+publish: null

@@ -1,0 +1,12 @@
+/* Math / proofs — tighter line height around math, theorem-style emphasis.
+   Phase 4: numbered display equations, theorem/proof callouts. */
+[data-doctype='math'] #root {
+  font-size: 15px;
+  max-width: 700px;
+}
+[data-doctype='math'] h1 { font-size: 1.95em; }
+[data-doctype='math'] h2 { font-size: 1.5em; }
+[data-doctype='math'] blockquote {
+  border-left-color: var(--type-math-fg);
+  font-style: italic;
+}

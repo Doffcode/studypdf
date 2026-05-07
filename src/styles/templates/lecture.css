@@ -1,0 +1,6 @@
+/* Lecture / general — neutral defaults. Phase 4 will add full personality. */
+[data-doctype='lecture'] #root {
+  font-size: 15px;
+}
+[data-doctype='lecture'] h1 { font-size: 2em; }
+[data-doctype='lecture'] h2 { font-size: 1.5em; }

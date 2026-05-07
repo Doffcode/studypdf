@@ -1,0 +1,73 @@
+@page {
+  size: A4;
+  margin: 18mm 16mm;
+}
+
+@media print {
+  /* Force the canonical light/white palette regardless of UI theme. */
+  :root, [data-theme='dark'] {
+    --bg: #ffffff;
+    --bg-alt: #f7f8fa;
+    --bg-sunken: #eef0f4;
+    --text: #1a1a1a;
+    --text-muted: #4b5563;
+    --text-subtle: #6b7280;
+    --border: #e5e7eb;
+    --border-strong: #c8ccd2;
+    --accent: #1d4ed8;
+    --accent-hover: #1d4ed8;
+    --accent-on: #ffffff;
+    --code-bg: #f6f8fa;
+    --code-text: #24292f;
+    --code-border: #e5e7eb;
+    --callout-note-bg: #eff6ff;
+    --callout-note-border: #2563eb;
+    --callout-warn-bg: #fffbeb;
+    --callout-warn-border: #d97706;
+    --callout-tip-bg: #f0fdf4;
+    --callout-tip-border: #16a34a;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    color: var(--text) !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    orphans: 3;
+    widows: 3;
+  }
+
+  #root {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Keep headings with their content */
+  h1, h2, h3, h4 {
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+
+  /* Don't split atomic blocks across pages */
+  pre, table, figure, blockquote,
+  .mermaid, .chart-container, .render-error {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* Print-friendly link affordance: keep underline; show URL after external links */
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+  a[href^='http']::after {
+    content: ' (' attr(href) ')';
+    font-size: 0.85em;
+    color: var(--text-subtle);
+    word-break: break-all;
+  }
+
+  /* Hide UI chrome that should never appear in PDF */
+  .no-print { display: none !important; }
+}
