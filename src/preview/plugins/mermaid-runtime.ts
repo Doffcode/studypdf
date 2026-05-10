@@ -1,43 +1,85 @@
-import mermaid from 'mermaid';
+import { mermaidService } from '../mermaid-service';
+import type { MermaidTheme } from '../mermaid-service';
 import type { RenderBarrier } from '../render-barrier';
 
-let initializedTheme: string | null = null;
-let renderCounter = 0;
-
-function ensureInit(theme: string): void {
-  if (initializedTheme === theme) return;
-  mermaid.initialize({
-    startOnLoad: false,
-    theme: theme === 'dark' ? 'dark' : 'default',
-    securityLevel: 'strict',
-    fontFamily: 'inherit',
-  });
-  initializedTheme = theme;
-}
-
+/**
+ * Scan `root` for `.mermaid-pending` placeholders and hydrate them via the
+ * centralized Mermaid service.  Each render is tracked by the barrier so the
+ * export pipeline can wait for completion.
+ *
+ * If an AbortSignal is provided it is forwarded to every diagram render;
+ * when the signal fires all in-flight renders are cancelled and the caller
+ * should discard any stale DOM state.
+ */
 export async function renderMermaidIn(
   root: HTMLElement,
   barrier: RenderBarrier,
-  theme: string
+  theme: string,
+  signal?: AbortSignal,
 ): Promise<void> {
-  ensureInit(theme);
-  const placeholders = Array.from(root.querySelectorAll<HTMLElement>('.mermaid-pending'));
-  // Sequential to avoid any internal mermaid state collisions on rapid re-render.
-  for (const ph of placeholders) {
-    const src = decodeURIComponent(ph.dataset['src'] ?? '');
-    if (!src) continue;
-    const key = barrier.acquire('mermaid');
-    const id = `m-${++renderCounter}`;
-    try {
-      const { svg } = await mermaid.render(id, src);
-      ph.classList.remove('mermaid-pending');
-      ph.classList.add('mermaid');
-      ph.innerHTML = svg;
-    } catch (err) {
-      ph.classList.remove('mermaid-pending');
-      ph.classList.add('render-error');
-      ph.textContent = `Mermaid error: ${(err as Error).message}\n\n${src}`;
-    } finally {
+  const mermaidTheme: MermaidTheme = theme === 'dark' ? 'dark' : 'light';
+
+  const placeholders = Array.from(
+    root.querySelectorAll<HTMLElement>('.mermaid-pending'),
+  );
+
+  if (placeholders.length === 0) return;
+
+  // Acquire one barrier slot per placeholder so get-html can await all.
+  const keys = placeholders.map(() => barrier.acquire('mermaid'));
+
+  // Build the batch.
+  const entries = placeholders.map((ph, i) => ({
+    node: ph,
+    source: decodeURIComponent(ph.dataset['src'] ?? ''),
+    id: keys[i]!,
+  }));
+
+  try {
+    // Hydrate all in parallel (the service handles deduplication internally).
+    await Promise.all(
+      entries.map(async (entry) => {
+        // Check early cancellation.
+        if (signal?.aborted) {
+          mermaidService.injectFallback(
+            entry.node,
+            entry.source,
+            'Render cancelled by new edit',
+          );
+          return;
+        }
+
+        if (!entry.source) {
+          entry.node.classList.remove('mermaid-pending');
+          entry.node.classList.add('mermaid-error');
+          entry.node.textContent = 'Mermaid error: empty source';
+          return;
+        }
+
+        try {
+          const diagnostic = await mermaidService.hydrate(
+            entry.node,
+            entry.source,
+            mermaidTheme,
+            signal,
+          );
+
+          if (!diagnostic.ok) {
+            mermaidService.injectError(
+              entry.node,
+              entry.source,
+              diagnostic.error ?? 'Unknown error',
+            );
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          mermaidService.injectFallback(entry.node, entry.source, msg);
+        }
+      }),
+    );
+  } finally {
+    // Release all barrier slots regardless of outcome.
+    for (const key of keys) {
       barrier.release(key);
     }
   }

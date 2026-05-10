@@ -8,6 +8,7 @@ import katexPlugin from './plugins/katex';
 import svgAndFencesPlugin from './plugins/svg-and-fences';
 import calloutsPlugin from './plugins/callouts';
 import highlightMarkPlugin from './plugins/highlight-mark';
+import autoTocPlugin from './plugins/auto-toc';
 import { highlight, warmHighlighter } from './plugins/shiki-highlighter';
 
 // Kick off Shiki load at module init. Renders before it resolves use a plain
@@ -42,6 +43,7 @@ md.use(katexPlugin);
 md.use(highlightMarkPlugin);
 md.use(calloutsPlugin);
 md.use(svgAndFencesPlugin);
+md.use(autoTocPlugin);
 
 const defaultLinkOpen =
   md.renderer.rules['link_open'] ??
@@ -73,8 +75,26 @@ const ADD_TAGS = [
   'math', 'mrow', 'mi', 'mo', 'mn', 'msup', 'msub', 'mfrac', 'msqrt', 'mroot',
   'mtext', 'mspace', 'munder', 'mover', 'munderover', 'mtable', 'mtr', 'mtd',
   'semantics', 'annotation', 'mstyle', 'mpadded', 'menclose',
+  // Mermaid SVG elements that the default DOMPurify SVG profile may strip:
+  'foreignObject', 'marker', 'defs', 'use', 'linearGradient', 'radialGradient',
+  'stop', 'pattern', 'clipPath', 'mask', 'filter',
 ];
-const ADD_ATTR = ['target', 'rel', 'data-src', 'data-config', 'data-width', 'data-height', 'aria-hidden', 'xmlns', 'encoding', 'style', 'tabindex'];
+const ADD_ATTR = [
+  'target', 'rel',
+  'data-src', 'data-config', 'data-lang',
+  'data-width', 'data-height',
+  'aria-hidden', 'xmlns', 'encoding', 'style', 'tabindex',
+  // SVG attributes that DOMPurify may strip from inline SVG fences:
+  'viewBox', 'preserveAspectRatio', 'fill', 'stroke', 'stroke-width',
+  'stroke-linecap', 'stroke-linejoin', 'marker-end', 'marker-start',
+  'transform', 'd', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'x2', 'y1', 'y2',
+  'points', 'width', 'height', 'dx', 'dy', 'text-anchor', 'dominant-baseline',
+  'font-family', 'font-size', 'font-weight', 'text-decoration', 'opacity',
+  'clip-path', 'mask', 'filter', 'id', 'href', 'xlink:href', 'refX', 'refY',
+  'orient', 'gradientUnits', 'gradientTransform', 'spreadMethod',
+  'offset', 'stop-color', 'stop-opacity', 'patternUnits', 'patternTransform',
+  'markerWidth', 'markerHeight',
+];
 
 export function render(markdown: string): string {
   const raw = md.render(markdown);

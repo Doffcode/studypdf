@@ -257,6 +257,43 @@ mark {
   -webkit-box-decoration-break: clone;
 }
 
+/* Auto-generated Table of Contents */
+.auto-toc {
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1em 1.2em;
+  margin: 0 0 2em;
+  font-size: 0.9em;
+}
+.toc-title {
+  font-weight: 700;
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin: 0 0 0.6em;
+}
+.auto-toc ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.toc-item {
+  margin: 0.2em 0;
+  line-height: 1.4;
+}
+.toc-item a {
+  color: var(--text);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+.toc-item a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+.toc-indent-0 { padding-left: 0; }
+.toc-indent-1 { padding-left: 1.2em; }
+.toc-indent-2 { padding-left: 2.4em; }
+.toc-indent-3 { padding-left: 3.6em; }
+
 /* Render error box (used by Phase 2 plugins; safe to ship now) */
 .render-error {
   background: var(--error-bg);
@@ -268,4 +305,110 @@ mark {
   font-family: var(--font-mono);
   font-size: 0.85em;
   white-space: pre-wrap;
+}
+
+/* ---- Mermaid diagram styles ---- */
+
+/* Pending placeholder — hidden fallback shown until SVG arrives */
+.mermaid-pending > .mermaid-fallback {
+  display: none;
+}
+
+/* Rendered Mermaid SVG wrapper */
+.mermaid {
+  margin: 1em 0;
+  text-align: center;
+  overflow-x: auto;
+}
+.mermaid > svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Mermaid error diagnostic box */
+.mermaid-error {
+  margin: 1em 0;
+}
+.mermaid-error-box {
+  background: var(--error-bg, #fef2f2);
+  border: 1px solid var(--error-border, #fecaca);
+  border-radius: var(--radius, 6px);
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+}
+.mermaid-error-header {
+  background: var(--error-border, #fecaca);
+  color: var(--error-text, #991b1b);
+  font-weight: 600;
+  padding: 6px 12px;
+  font-size: 0.9em;
+}
+.mermaid-error-msg {
+  color: var(--error-text, #991b1b);
+  padding: 8px 12px;
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.5;
+}
+.mermaid-error-source {
+  border-top: 1px solid var(--error-border, #fecaca);
+}
+.mermaid-error-source summary {
+  padding: 6px 12px;
+  cursor: pointer;
+  color: var(--text-subtle, #6b7280);
+  font-size: 0.9em;
+}
+.mermaid-error-source pre {
+  margin: 0;
+  padding: 8px 12px 12px;
+  background: var(--bg-subtle, #f9fafb);
+}
+.mermaid-error-source code {
+  white-space: pre;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  line-height: 1.5;
+}
+.mermaid-error-hint {
+  padding: 6px 12px 8px;
+  background: var(--warning-bg, #fffbeb);
+  color: var(--warning-text, #92400e);
+  font-size: 0.85em;
+  line-height: 1.5;
+  border-top: 1px solid var(--error-border, #fecaca);
+}
+.mermaid-error-hint code {
+  background: var(--code-bg, #f3f4f6);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 0.95em;
+}
+
+/* Fallback: show source + error when all else fails */
+.mermaid-fallback {
+  margin: 1em 0;
+  border: 1px solid var(--border, #d1d5db);
+  border-radius: var(--radius, 6px);
+  overflow: hidden;
+}
+.mermaid-fallback-code {
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--code-bg, #f3f4f6);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  line-height: 1.55;
+}
+.mermaid-fallback-error {
+  padding: 6px 12px;
+  background: var(--error-bg, #fef2f2);
+  color: var(--error-text, #991b1b);
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  white-space: pre-wrap;
+  border-top: 1px solid var(--error-border, #fecaca);
 }

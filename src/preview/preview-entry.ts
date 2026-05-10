@@ -9,19 +9,26 @@ import 'katex/dist/katex.min.css';
 import { RenderBarrier } from './render-barrier';
 import { renderMermaidIn } from './plugins/mermaid-runtime';
 import { renderChartsIn } from './plugins/chart-runtime';
+import { mermaidService, logMermaidVersion } from './mermaid-service';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('preview: #root element missing');
 
 const barrier = new RenderBarrier();
-const scrollEl: HTMLElement = (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
+const scrollEl: HTMLElement =
+  (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
 let currentTheme = 'light';
 
+// Monotonically increasing generation counter. Each new render bumps this;
+// previous renders check it to bail out if they are stale.
+let renderGeneration = 0;
+
+logMermaidVersion();
+
 function tagImageRows(host: HTMLElement): void {
-  // A <p> whose only meaningful children are <img> elements becomes an
-  // image-row: laid out side-by-side via flexbox. Two images on the same
-  // paragraph (e.g. on consecutive lines without a blank line) trigger this.
-  const paragraphs = Array.from(host.querySelectorAll<HTMLParagraphElement>('p'));
+  const paragraphs = Array.from(
+    host.querySelectorAll<HTMLParagraphElement>('p'),
+  );
   for (const p of paragraphs) {
     let imgs = 0;
     let other = 0;
@@ -31,8 +38,9 @@ function tagImageRows(host: HTMLElement): void {
       } else if (node.nodeType === Node.ELEMENT_NODE) {
         const el = node as Element;
         if (el.tagName === 'IMG') imgs++;
-        else if (el.tagName === 'BR') { /* ignore */ }
-        else other++;
+        else if (el.tagName === 'BR') {
+          /* ignore */
+        } else other++;
       }
     }
     if (imgs >= 2 && other === 0) p.classList.add('image-row');
@@ -40,48 +48,99 @@ function tagImageRows(host: HTMLElement): void {
 }
 
 async function applyHtml(html: string): Promise<void> {
+  // Cancel ALL previous in-flight renders — their DOM nodes are about to be
+  // replaced, so any pending injection would target detached elements.
+  mermaidService.cancelAll('new render cycle');
+
+  // Bump generation so any lingering async work outside mermaidService can
+  // detect it is stale.
+  const gen = ++renderGeneration;
+
   const before = scrollEl.scrollTop;
   root!.innerHTML = html;
   tagImageRows(root!);
-  // Run async post-processors. Each registers with the barrier.
+
+  // Reset the barrier for the new cycle.
+  barrier.reset();
+
+  // Run post-processors. Mermaid uses the centralized service which
+  // respects cancellation; Charts are synchronous enough to not need it.
   try {
     await renderMermaidIn(root!, barrier, currentTheme);
   } catch (err) {
     console.warn('Mermaid post-process error:', err);
   }
+
+  // If a newer render arrived while we were running, don't bother with
+  // scroll restoration — it would fight the newer render.
+  if (gen !== renderGeneration) return;
+
   try {
     await renderChartsIn(root!, barrier, currentTheme);
   } catch (err) {
     console.warn('Chart post-process error:', err);
   }
+
+  if (gen !== renderGeneration) return;
+
   requestAnimationFrame(() => {
+    if (gen !== renderGeneration) return;
     const max = Math.max(0, scrollEl.scrollHeight - window.innerHeight);
     scrollEl.scrollTop = Math.max(0, Math.min(before, max));
   });
 }
 
 window.addEventListener('message', async (e: MessageEvent) => {
-  const msg = e.data as { type?: string; html?: string; name?: string; value?: string; id?: string } | null;
+  const msg = e.data as
+    | { type?: string; html?: string; name?: string; value?: string; id?: string }
+    | null;
   if (!msg || typeof msg !== 'object') return;
+
   switch (msg.type) {
     case 'render':
       await applyHtml(typeof msg.html === 'string' ? msg.html : '');
       break;
+
     case 'set-attr':
       if (typeof msg.name === 'string' && typeof msg.value === 'string') {
         document.body.setAttribute(msg.name, msg.value);
-        if (msg.name === 'data-theme') currentTheme = msg.value;
+        if (msg.name === 'data-theme') {
+          currentTheme = msg.value;
+          // Theme change invalidates cached renders — clear & re-render
+          // the current content so diagrams show the right theme.
+          mermaidService.clearCache();
+          // Trigger a re-hydration of any existing mermaid diagrams.
+          const pendingEls = root!.querySelectorAll<HTMLElement>(
+            '.mermaid, .mermaid-pending, .mermaid-error, .mermaid-fallback',
+          );
+          if (pendingEls.length > 0) {
+            // Mark all as pending so they get re-rendered.
+            for (const el of pendingEls) {
+              el.classList.add('mermaid-pending');
+              el.classList.remove('mermaid', 'mermaid-error', 'mermaid-fallback');
+            }
+            barrier.reset();
+            mermaidService.cancelAll('theme change');
+            try {
+              await renderMermaidIn(root!, barrier, currentTheme);
+            } catch (err) {
+              console.warn('Mermaid theme-render error:', err);
+            }
+          }
+        }
       }
       break;
+
     case 'get-html':
       try {
+        // Wait for all renders tracked by the barrier to finish.
         await barrier.waitForAll(20_000);
       } catch (err) {
         console.warn('Render barrier timeout while preparing export:', err);
       }
       window.parent.postMessage(
         { type: 'html-response', id: msg.id, html: root!.innerHTML },
-        '*'
+        '*',
       );
       break;
   }

@@ -1,3 +1,32 @@
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(fonts/inter-latin-wght-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(fonts/inter-latin-wght-italic.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url(fonts/jetbrains-mono-latin-wght-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: italic;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url(fonts/jetbrains-mono-latin-wght-italic.woff2) format('woff2');
+}
+
 :root {
   --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -49,6 +78,9 @@
   --error-bg: #fef2f2;
   --error-border: #ef4444;
   --error-text: #991b1b;
+  --warning-bg: #fffbeb;
+  --warning-text: #92400e;
+  --bg-subtle: #f9fafb;
   --type-ml-fg: #6d28d9;
   --type-ml-bg: #f3e8ff;
   --type-cs-fg: #0369a1;
@@ -95,6 +127,9 @@
   --error-bg: #2a1818;
   --error-border: #f87171;
   --error-text: #fca5a5;
+  --warning-bg: #2a2316;
+  --warning-text: #fbbf24;
+  --bg-subtle: #161c22;
   --type-ml-fg: #c4b5fd;
   --type-ml-bg: #2a1f47;
   --type-cs-fg: #7dd3fc;
