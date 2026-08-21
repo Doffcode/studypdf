@@ -15,4 +15,13 @@ linux:
   synopsis: Local-first markdown editor with PDF export for study notes
   maintainer: Shiva <avics20081@gmail.com>
   icon: build/icon.png
+win:
+  target:
+    - nsis
+  icon: build/icon.png
+mac:
+  target:
+    - dmg
+  icon: build/icon.png
+  category: public.app-category.productivity
 publish: null

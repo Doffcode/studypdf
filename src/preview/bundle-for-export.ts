@@ -59,6 +59,8 @@ export interface BundleOptions {
   doctype?: string;
   /** Hex accent (#rrggbb) that becomes the document's --accent. */
   accent?: string;
+  /** Pro flag: false coerces the export to the free tier (classic + lecture + watermark). */
+  pro?: boolean;
 }
 
 /**
@@ -70,23 +72,28 @@ export interface BundleOptions {
  */
 export async function bundleForExport(renderedHtml: string, opts: BundleOptions = {}): Promise<string> {
   const inlined = await inlineImages(renderedHtml);
-  const doctheme = opts.doctheme && DOC_THEMES.includes(opts.doctheme) ? opts.doctheme : 'classic';
-  const doctype = opts.doctype && DOC_TYPES.includes(opts.doctype) ? opts.doctype : 'lecture';
+  const pro = opts.pro === true;
+  const doctheme =
+    pro && opts.doctheme && DOC_THEMES.includes(opts.doctheme) ? opts.doctheme : 'classic';
+  const doctype =
+    pro && opts.doctype && DOC_TYPES.includes(opts.doctype) ? opts.doctype : 'lecture';
   const theme = doctheme === 'midnight' ? 'dark' : 'light';
   const accentCSS =
     opts.accent && /^#[0-9a-f]{6}$/i.test(opts.accent)
       ? `<style>body{--accent:${opts.accent};}</style>`
       : '';
+  const watermarkCSS = `.sp-watermark{margin-top:28mm;padding-top:5mm;border-top:1px solid var(--border);color:var(--text-subtle);font-size:0.8em;text-align:center;}`;
+  const watermark = pro ? '' : '\n<div class="sp-watermark">Made with StudyPDF &mdash; studypdf.app</div>';
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
 <title>StudyPDF Export</title>
-<style>${ALL_CSS}</style>
+<style>${ALL_CSS}\n${watermarkCSS}</style>
 ${accentCSS}
 </head>
 <body data-theme="${theme}" data-doctheme="${doctheme}" data-doctype="${doctype}">
-<article id="root">${inlined}</article>
+<article id="root">${inlined}${watermark}</article>
 </body>
 </html>`;
 }

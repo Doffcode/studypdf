@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, protocol, shell, net } from 'electron';
+import { app, BrowserWindow, ipcMain, protocol, shell, net, dialog } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
@@ -182,6 +182,26 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('app:platform', () => process.platform);
+
+  ipcMain.handle('import:markdown', async () => {
+    if (!mainWindow) return { ok: false, error: 'No window available' };
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Open Markdown file',
+      properties: ['openFile'],
+      filters: [{ name: 'Markdown / Text', extensions: ['md', 'markdown', 'txt'] }],
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      return { ok: false, canceled: true };
+    }
+    const filePath = result.filePaths[0]!;
+    try {
+      const content = await fs.readFile(filePath, 'utf-8');
+      const name = path.basename(filePath).replace(/\.[^.]+$/, '') || 'Imported';
+      return { ok: true, name, content, path: filePath };
+    } catch (err) {
+      return { ok: false, error: (err as Error).message };
+    }
+  });
 
   createWindow();
 

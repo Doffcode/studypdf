@@ -16,6 +16,7 @@ import {
   lastOpened, touchOpened, deriveTitle,
   type DocRecord, type DocType,
 } from './store/docs';
+import { isPro } from './lib/license';
 
 const PREVIEW_DEBOUNCE_MS = 150;
 const SAVE_DEBOUNCE_MS = 1000;
@@ -110,6 +111,7 @@ async function boot(): Promise<void> {
   const sidebar = buildSidebar(layout.sidebar, {
     onSelect: (id) => switchToDoc(id),
     onCreate: () => createNewDoc(),
+    onImport: () => importMarkdown(),
     onDelete: (id) => deleteWithUndo(id),
   });
   sidebar.setDocs(await listDocs());
@@ -215,6 +217,30 @@ async function boot(): Promise<void> {
     sidebar.setActive(currentDoc.id);
   }
 
+  async function importMarkdown(): Promise<void> {
+    const res = await window.api.importMarkdown();
+    if (!res.ok) {
+      if (!res.canceled) {
+        toaster.show({ message: `Import failed: ${res.error ?? 'unknown error'}`, variant: 'error' });
+      }
+      return;
+    }
+    savePending.flush();
+    previewPending.cancel();
+    const doc = await createDoc({ title: res.name ?? 'Imported', content: res.content ?? '' });
+    currentDoc = doc;
+    editor.setDoc(doc.content);
+    editor.focus();
+    toolbar.setTitle(doc.title);
+    toolbar.setType(doc.type, false);
+    bridge.setAttr('data-doctype', doc.type);
+    bridge.render(renderMarkdown(doc.content));
+    publishStats(doc.content);
+    sidebar.setDocs(await listDocs());
+    sidebar.setActive(doc.id);
+    toaster.show({ message: `Imported "${doc.title}"`, variant: 'success', durationMs: 4000 });
+  }
+
   async function deleteWithUndo(id: string): Promise<void> {
     const removed = await deleteDoc(id);
     if (!removed) return;
@@ -288,7 +314,7 @@ async function boot(): Promise<void> {
       previewPending.flush();
       const content = editor.getDoc();
       const renderedHtml = await bridge.getHtml();
-      const bundle = await bundleForExport(renderedHtml, { doctheme: docTheme, doctype: currentDoc.type, accent });
+      const bundle = await bundleForExport(renderedHtml, { doctheme: docTheme, doctype: currentDoc.type, accent, pro: isPro() });
       const suggested = deriveTitle(content, 'StudyPDF');
       const result = await window.api.exportHtml(bundle, suggested);
       if (result.ok && result.path) {
@@ -312,7 +338,7 @@ async function boot(): Promise<void> {
     try {
       previewPending.flush();
       const renderedHtml = await bridge.getHtml();
-      const bundle = await bundleForExport(renderedHtml, { doctheme: docTheme, doctype: currentDoc.type, accent });
+      const bundle = await bundleForExport(renderedHtml, { doctheme: docTheme, doctype: currentDoc.type, accent, pro: isPro() });
       await navigator.clipboard.writeText(bundle);
       toaster.show({ message: 'HTML copied to clipboard', variant: 'success', durationMs: 3000 });
     } catch (err) {
@@ -330,7 +356,7 @@ async function boot(): Promise<void> {
       // Pull the iframe's currently-rendered DOM (Mermaid SVGs + KaTeX
       // already in place) so the export bundle is fully static.
       const renderedHtml = await bridge.getHtml();
-      const bundle = await bundleForExport(renderedHtml, { doctheme: docTheme, doctype: currentDoc.type, accent });
+      const bundle = await bundleForExport(renderedHtml, { doctheme: docTheme, doctype: currentDoc.type, accent, pro: isPro() });
       const suggested = deriveTitle(content, 'StudyPDF');
       const result = await window.api.exportPDF(bundle, suggested);
       if (result.ok && result.path) {
