@@ -79,6 +79,15 @@ function applyPalette(config: ChartConfiguration): void {
       if ((config.type === 'line' || config.type === 'scatter') && ds.pointBackgroundColor == null) {
         ds.pointBackgroundColor = color;
       }
+      if ((config.type === 'radar' || config.type === 'bubble') && ds.pointBackgroundColor == null) {
+        ds.pointBackgroundColor = color;
+      }
+      if ((config.type === 'radar' || config.type === 'bubble') && ds.pointBorderColor == null) {
+        ds.pointBorderColor = color;
+      }
+      if (config.type === 'bubble' && ds.backgroundColor == null) {
+        ds.backgroundColor = withAlpha(color, 0.35);
+      }
     }
   });
 }
@@ -88,9 +97,15 @@ const instances = new WeakMap<HTMLElement, Chart>();
 export async function renderChartsIn(
   root: HTMLElement,
   barrier: RenderBarrier,
-  _theme: string,
+  theme: string,
 ): Promise<void> {
   ensureRegistered();
+  const isDark = theme === 'dark';
+
+  // Theme-aware Chart.js defaults. These cascade to tick labels, legend text,
+  // scale titles, and grid-line color on every chart type.
+  Chart.defaults.color = isDark ? '#a6adbb' : '#5c5547';
+  Chart.defaults.borderColor = isDark ? 'rgba(230, 235, 244, 0.15)' : 'rgba(0, 0, 0, 0.1)';
   const placeholders = Array.from(root.querySelectorAll<HTMLElement>('.chart-pending'));
   for (const ph of placeholders) {
     const key = barrier.acquire('chart');
