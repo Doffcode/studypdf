@@ -1,3 +1,5 @@
+import type { ViewMode } from './toolbar';
+
 export interface LayoutOptions {
   app: HTMLElement;
   initialSplitRatio?: number;
@@ -12,10 +14,12 @@ export interface Layout {
   setSidebarCollapsed(collapsed: boolean): void;
   toggleSidebar(): void;
   isSidebarCollapsed(): boolean;
+  setView(mode: ViewMode): void;
 }
 
 const SPLIT_KEY = 'studypdf:splitRatio';
 const SIDEBAR_KEY = 'studypdf:sidebarCollapsed';
+const VIEW_KEY = 'studypdf:view';
 
 export function buildLayout(opts: LayoutOptions): Layout {
   const app = opts.app;
@@ -71,6 +75,16 @@ export function buildLayout(opts: LayoutOptions): Layout {
   }
   applyRatio();
 
+  let viewMode: ViewMode = 'split';
+  const storedView = localStorage.getItem(VIEW_KEY);
+  if (storedView === 'write' || storedView === 'preview') viewMode = storedView;
+  function applyView(): void {
+    if (viewMode === 'write') split.style.gridTemplateColumns = '100% 0 0';
+    else if (viewMode === 'preview') split.style.gridTemplateColumns = '0 0 100%';
+    else applyRatio();
+  }
+  applyView();
+
   let dragging = false;
   splitter.addEventListener('mousedown', (e) => {
     e.preventDefault();
@@ -102,5 +116,10 @@ export function buildLayout(opts: LayoutOptions): Layout {
     setSidebarCollapsed(c: boolean) { collapsed = c; applyCollapsed(); },
     toggleSidebar() { collapsed = !collapsed; applyCollapsed(); },
     isSidebarCollapsed: () => collapsed,
+    setView(mode: ViewMode) {
+      viewMode = mode;
+      localStorage.setItem(VIEW_KEY, mode);
+      applyView();
+    },
   };
 }

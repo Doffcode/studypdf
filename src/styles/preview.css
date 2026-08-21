@@ -33,16 +33,16 @@ h1 {
 }
 h2 {
   font-size: 1.55em;
-  border-bottom: 2px solid var(--accent-2);
+  border-bottom: 1px solid var(--accent);
   padding-bottom: 0.25em;
 }
 h3 {
   font-size: 1.25em;
-  border-left: 4px solid var(--accent-3);
+  border-left: 4px solid var(--accent);
   padding-left: 0.6em;
 }
-h4 { font-size: 1.05em; color: var(--accent-4); }
-h5 { font-size: 1em; color: var(--accent-2); }
+h4 { font-size: 1.05em; color: var(--accent); }
+h5 { font-size: 1em; color: var(--text-muted); }
 h6 { font-size: 1em; color: var(--text-muted); }
 
 h1 .header-anchor, h2 .header-anchor, h3 .header-anchor,
@@ -64,8 +64,8 @@ strong { font-weight: 600; }
 em { font-style: italic; }
 hr {
   border: 0;
-  height: 3px;
-  background: linear-gradient(to right, var(--accent), var(--accent-2), var(--accent-3), var(--accent-4));
+  height: 2px;
+  background: var(--accent);
   border-radius: 2px;
   margin: 2em 0;
 }
@@ -103,9 +103,6 @@ pre code {
 ul, ol { padding-left: 1.6em; margin: 0 0 1em; }
 li { margin: 0.25em 0; }
 li::marker { color: var(--accent); font-weight: 700; }
-li li::marker { color: var(--accent-2); }
-li li li::marker { color: var(--accent-3); }
-li li li li::marker { color: var(--accent-4); }
 li > p { margin: 0.25em 0; }
 .task-list-item { list-style: none; margin-left: -1.6em; padding-left: 0; }
 .task-list-item input[type='checkbox'] { margin-right: 0.5em; accent-color: var(--accent); }
@@ -524,4 +521,30 @@ body[data-doctheme='sunset'] {
   --callout-danger-bg: #f9e3de;  --callout-danger-border: #bc4b37;
   --callout-info-bg: #e4efe8;    --callout-info-border: #3f7a68;
   --mark-bg: #ffd9a0;
+}
+
+/* ============================================================
+   Screen-only: render the document as an A4 paper sheet on a
+   neutral desk. Print (export) keeps the full-bleed page look,
+   so everything here is scoped to @media screen.
+   ============================================================ */
+@media screen {
+  body {
+    background: #e8e9ee;   /* desk behind the paper */
+  }
+  [data-theme='dark'] body {
+    background: #181b20;
+  }
+  #root {
+    width: min(100% - 32px, 794px);  /* A4 width @96dpi = 210mm ≈ 794px */
+    margin: 20px auto;
+    padding: 18mm 16mm;              /* same inset the exported PDF uses */
+    background: var(--bg);
+    box-shadow:
+      0 2px 8px rgba(0, 0, 0, 0.06),
+      0 16px 40px rgba(0, 0, 0, 0.16);
+    border-radius: 2px;
+    aspect-ratio: 210 / 297;
+    word-wrap: break-word;
+  }
 }
