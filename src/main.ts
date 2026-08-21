@@ -92,6 +92,7 @@ async function boot(): Promise<void> {
     onTypeChange: (t) => onUserPickType(t),
     onThemeChange: (t) => onUserPickTheme(t),
     onAccentChange: (hex) => onUserPickAccent(hex),
+    onViewChange: (mode) => layout.setView(mode),
   });
   toolbar.setTitle(currentDoc.title);
   toolbar.setType(currentDoc.type, !currentDoc.typeLocked);

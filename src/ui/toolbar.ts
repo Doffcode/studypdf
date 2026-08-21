@@ -1,6 +1,7 @@
 import type { DocType } from '../store/db';
 
 export type DocTheme = 'classic' | 'paper' | 'aurora' | 'midnight' | 'sunset';
+export type ViewMode = 'write' | 'split' | 'preview';
 
 export const DOC_THEMES: Array<{ id: DocTheme; label: string; swatch: string }> = [
   { id: 'classic', label: 'Classic', swatch: 'linear-gradient(135deg,#ffffff,#eef0f4)' },
@@ -18,6 +19,7 @@ export interface ToolbarHandlers {
   onTypeChange: (t: DocType) => void;
   onThemeChange: (t: DocTheme) => void;
   onAccentChange: (hex: string) => void;
+  onViewChange: (mode: ViewMode) => void;
 }
 
 export interface ToolbarApi {
@@ -27,6 +29,7 @@ export interface ToolbarApi {
   setAccent(hex: string): void;
   appendRight(node: HTMLElement): void;
   setExportEnabled(enabled: boolean): void;
+  setView(mode: ViewMode): void;
 }
 
 const TYPE_INFO: Record<DocType, { letter: string; label: string }> = {
@@ -98,9 +101,16 @@ export function buildToolbar(parent: HTMLElement, handlers: ToolbarHandlers): To
   const themeWrap = document.createElement('div');
   themeWrap.className = 'type-wrap';
   const themeBtn = document.createElement('button');
-  themeBtn.className = 'btn icon-btn theme-chip';
+  themeBtn.className = 'btn theme-chip';
   themeBtn.type = 'button';
   themeBtn.title = 'Document theme';
+  const themeSwatch = document.createElement('span');
+  themeSwatch.className = 'theme-swatch-inline';
+  themeSwatch.style.background = 'linear-gradient(135deg,#ffffff,#eef0f4)';
+  const themeLabel = document.createElement('span');
+  themeLabel.className = 'theme-chip-label';
+  themeLabel.textContent = 'Classic';
+  themeBtn.append(themeSwatch, themeLabel);
   const themeMenu = document.createElement('div');
   themeMenu.className = 'theme-menu hidden';
   themeMenu.setAttribute('role', 'menu');
@@ -170,13 +180,36 @@ export function buildToolbar(parent: HTMLElement, handlers: ToolbarHandlers): To
   buildMenu(moreBtn, exportMenu);
   exportWrap.append(exportBtn, moreBtn, exportMenu);
 
+  // View mode switch: Write | Split | Preview
+  const viewWrap = document.createElement('div');
+  viewWrap.className = 'view-switch';
+  viewWrap.setAttribute('role', 'group');
+  viewWrap.setAttribute('aria-label', 'View mode');
+  const VIEWS: Array<{ id: ViewMode; icon: string; label: string }> = [
+    { id: 'write', icon: '✍', label: 'Write' },
+    { id: 'split', icon: '◫', label: 'Split' },
+    { id: 'preview', icon: '📄', label: 'Preview' },
+  ];
+  const viewBtns: Partial<Record<ViewMode, HTMLButtonElement>> = {};
+  for (const v of VIEWS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'view-btn';
+    b.title = `${v.label} view`;
+    b.setAttribute('aria-label', `${v.label} view`);
+    b.textContent = v.icon;
+    b.addEventListener('click', () => handlers.onViewChange(v.id));
+    viewBtns[v.id] = b;
+    viewWrap.append(b);
+  }
+
   document.addEventListener('click', () => {
     typeMenu.classList.add('hidden');
     themeMenu.classList.add('hidden');
     exportMenu.classList.add('hidden');
   });
 
-  right.append(typeWrap, themeWrap, accentInput, exportWrap);
+  right.append(viewWrap, typeWrap, themeWrap, accentInput, exportWrap);
   parent.append(left, right);
 
   return {
@@ -198,7 +231,8 @@ export function buildToolbar(parent: HTMLElement, handlers: ToolbarHandlers): To
     },
     setTheme(theme: DocTheme): void {
       const t = DOC_THEMES.find((x) => x.id === theme) ?? DOC_THEMES[0]!;
-      themeBtn.style.background = t.swatch;
+      themeSwatch.style.background = t.swatch;
+      themeLabel.textContent = t.label;
       themeBtn.title = `Document theme: ${t.label}`;
       themeMenu.querySelectorAll('[data-theme]').forEach((el) => {
         const matches = (el as HTMLElement).dataset['theme'] === theme;
@@ -213,6 +247,12 @@ export function buildToolbar(parent: HTMLElement, handlers: ToolbarHandlers): To
     },
     setExportEnabled(enabled: boolean): void {
       exportBtn.disabled = !enabled;
+    },
+    setView(mode: ViewMode): void {
+      (['write', 'split', 'preview'] as ViewMode[]).forEach((m) => {
+        const b = viewBtns[m];
+        if (b) b.classList.toggle('active', m === mode);
+      });
     },
   };
 }
