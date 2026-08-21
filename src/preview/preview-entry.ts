@@ -157,6 +157,22 @@ window.addEventListener('message', async (e: MessageEvent) => {
               console.warn('Mermaid theme-render error:', err);
             }
           }
+          // Charts carry theme-dependent defaults (grid/ticks/point colors) —
+          // re-render them on theme change so they match the new theme.
+          const chartEls = root!.querySelectorAll<HTMLElement>('.chart, .chart-error');
+          if (chartEls.length > 0) {
+            for (const el of chartEls) {
+              el.classList.remove('chart', 'chart-error');
+              el.classList.add('chart-pending');
+              el.innerHTML = '';
+            }
+            barrier.reset();
+            try {
+              await renderChartsIn(root!, barrier, currentTheme);
+            } catch (err) {
+              console.warn('Chart theme-render error:', err);
+            }
+          }
         }
       }
       break;

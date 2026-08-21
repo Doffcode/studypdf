@@ -86,23 +86,46 @@ export function buildLayout(opts: LayoutOptions): Layout {
   applyView();
 
   let dragging = false;
+  let rafId = 0;
+  let pendingRatio: number | null = null;
+  let dragRect: DOMRect | null = null;
+
   splitter.addEventListener('mousedown', (e) => {
     e.preventDefault();
     dragging = true;
+    dragRect = split.getBoundingClientRect();
     document.body.classList.add('dragging-split');
   });
   window.addEventListener('mousemove', (e) => {
-    if (!dragging) return;
-    const rect = split.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    let r = x / rect.width;
+    if (!dragging || !dragRect) return;
+    const x = e.clientX - dragRect.left;
+    let r = x / dragRect.width;
     r = Math.max(0.15, Math.min(0.85, r));
-    ratio = r;
-    applyRatio();
+    pendingRatio = r;
+    if (!rafId) {
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        if (pendingRatio != null) {
+          ratio = pendingRatio;
+          pendingRatio = null;
+          applyRatio();
+        }
+      });
+    }
   });
   window.addEventListener('mouseup', () => {
     if (!dragging) return;
     dragging = false;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    if (pendingRatio != null) {
+      ratio = pendingRatio;
+      pendingRatio = null;
+      applyRatio();
+    }
+    dragRect = null;
     document.body.classList.remove('dragging-split');
     localStorage.setItem(SPLIT_KEY, ratio.toString());
   });
