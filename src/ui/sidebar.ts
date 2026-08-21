@@ -9,6 +9,7 @@ export interface DocStats {
 export interface SidebarHandlers {
   onSelect: (id: string) => void;
   onCreate: () => void;
+  onImport: () => void;
   onDelete: (id: string) => void;
 }
 
@@ -58,6 +59,14 @@ export function buildSidebar(parent: HTMLElement, handlers: SidebarHandlers): Si
   newBtn.addEventListener('click', handlers.onCreate);
   header.append(title, newBtn);
 
+  const openBtn = document.createElement('button');
+  openBtn.className = 'btn new-btn open-btn';
+  openBtn.type = 'button';
+  openBtn.textContent = 'Open…';
+  openBtn.title = 'Open a Markdown or text file';
+  openBtn.addEventListener('click', handlers.onImport);
+  header.append(openBtn);
+
   // Doc list
   const list = document.createElement('ul');
   list.className = 'doc-list';
@@ -68,7 +77,7 @@ export function buildSidebar(parent: HTMLElement, handlers: SidebarHandlers): Si
   const statDefs: Array<[string, string]> = [
     ['stat-words', 'Words'],
     ['stat-read', 'Read'],
-    ['stat-heads', 'Heads'],
+    ['stat-heads', 'Headings'],
   ];
   const statValues: Record<string, HTMLElement> = {};
   for (const [cls, label] of statDefs) {

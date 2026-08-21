@@ -8,6 +8,14 @@ const api = {
   revealInFolder: (filePath: string): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke('shell:reveal', filePath),
   getPlatform: (): Promise<NodeJS.Platform> => ipcRenderer.invoke('app:platform'),
+  importMarkdown: (): Promise<{
+    ok: boolean;
+    name?: string;
+    content?: string;
+    path?: string;
+    canceled?: boolean;
+    error?: string;
+  }> => ipcRenderer.invoke('import:markdown'),
   images: {
     save: (data: Uint8Array, mime: string): Promise<{ ok: boolean; id?: string; error?: string }> =>
       ipcRenderer.invoke('images:save', { data, mime }),
