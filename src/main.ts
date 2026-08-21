@@ -422,7 +422,7 @@ def fib(n):
 
 > Tip: hit **Ctrl+E** to export, **Ctrl+S** to save now.
 
-[^1]: Phase 1 ships the core flow. Math, diagrams and charts come in Phase 2 and 3.
+[^1]: Math, diagrams, charts and one-click PDF export are all built in.
 
 That's it[^1].
 `;
