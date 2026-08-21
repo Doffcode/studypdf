@@ -1,13 +1,44 @@
-/* CS / algorithms — denser code blocks, mono prominence.
-   Phase 4: line numbers in code, complexity-callout style. */
+/* CS / algorithms — code-first: dense type, blue accent rail on code,
+   complexity-analysis blockquotes, blue-tinted table headers. */
 [data-doctype='cs'] #root {
   font-size: 14.5px;
 }
+
+[data-doctype='cs'] h1,
+[data-doctype='cs'] h2 {
+  color: var(--type-cs-fg);
+}
+[data-doctype='cs'] h1 { font-size: 2em; }
+[data-doctype='cs'] h2 { font-size: 1.5em; }
+
+/* Code blocks: denser + a blue accent rail (keeps Shiki's own bg) */
 [data-doctype='cs'] pre {
   font-size: 0.85em;
   line-height: 1.5;
 }
-[data-doctype='cs'] code { font-size: 0.92em; }
+[data-doctype='cs'] .shiki {
+  border-left: 4px solid var(--type-cs-fg);
+}
+[data-doctype='cs'] code {
+  font-size: 0.92em;
+  background: var(--type-cs-bg);
+  color: var(--type-cs-fg);
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+}
+
+/* Complexity / analysis blockquote: a blue panel */
 [data-doctype='cs'] blockquote {
-  border-left-color: var(--type-cs-fg);
+  margin: 1.25em 0;
+  padding: 12px 16px;
+  border: 1px solid var(--type-cs-bg);
+  border-left: 4px solid var(--type-cs-fg);
+  border-radius: 0 8px 8px 0;
+  background: var(--type-cs-bg);
+}
+
+/* Tables: blue header row */
+[data-doctype='cs'] th {
+  background: var(--type-cs-bg);
+  color: var(--type-cs-fg);
 }

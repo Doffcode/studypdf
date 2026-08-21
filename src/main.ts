@@ -5,6 +5,7 @@ import { buildToolbar } from './ui/toolbar';
 import { buildSidebar } from './ui/sidebar';
 import { createToaster } from './ui/toast';
 import { createThemeToggle, getStoredTheme, applyThemeToShell, type Theme } from './ui/theme-toggle';
+import type { DocTheme } from './ui/toolbar';
 import { bindGlobalShortcuts } from './ui/shortcuts';
 import { createEditor, type EditorHandle } from './editor/editor';
 import { FrameBridge } from './preview/frame-bridge';
@@ -58,6 +59,15 @@ async function boot(): Promise<void> {
   let theme: Theme = getStoredTheme();
   applyThemeToShell(theme);
 
+  // Document theme + accent (app-level, persisted)
+  const DOC_THEMES: DocTheme[] = ['classic', 'paper', 'aurora', 'midnight', 'sunset'];
+  const storedDocTheme = localStorage.getItem('studypdf:doctheme') as DocTheme | null;
+  let docTheme: DocTheme =
+    storedDocTheme && (DOC_THEMES as string[]).includes(storedDocTheme) ? storedDocTheme : 'classic';
+  let accent = localStorage.getItem('studypdf:accent') ?? '';
+  if (accent && !/^#[0-9a-f]{6}$/i.test(accent)) accent = '';
+  if (accent) document.documentElement.style.setProperty('--accent', accent);
+
   // 2. Build layout (creates the iframe, which starts loading preview.html)
   const layout = buildLayout({ app: appEl });
   const bridge = new FrameBridge(layout.previewPane);
@@ -76,18 +86,23 @@ async function boot(): Promise<void> {
   // 4. Toolbar
   const toolbar = buildToolbar(layout.toolbar, {
     onToggleSidebar: () => layout.toggleSidebar(),
-    onExport: () => doExport(),
+    onExportPdf: () => doExport(),
+    onExportHtml: () => doExportHtml(),
+    onCopyHtml: () => doCopyHtml(),
     onTypeChange: (t) => onUserPickType(t),
+    onThemeChange: (t) => onUserPickTheme(t),
+    onAccentChange: (hex) => onUserPickAccent(hex),
   });
   toolbar.setTitle(currentDoc.title);
   toolbar.setType(currentDoc.type, !currentDoc.typeLocked);
+  toolbar.setTheme(docTheme);
+  toolbar.setAccent(accent);
 
   // 5. Theme toggle (after toolbar so it docks on the right)
   const themeBtn = createThemeToggle(theme, (t) => {
     theme = t;
     applyThemeToShell(theme);
     editor.setTheme(theme);
-    bridge.setAttr('data-theme', theme);
   });
   toolbar.appendRight(themeBtn);
 
@@ -117,9 +132,12 @@ async function boot(): Promise<void> {
 
   // 8. Wait for the preview iframe to be ready, then push initial state
   await bridge.whenReady();
-  bridge.setAttr('data-theme', theme);
+  bridge.setAttr('data-theme', docTheme === 'midnight' ? 'dark' : 'light');
+  bridge.setAttr('data-doctheme', docTheme);
+  bridge.setAttr('data-accent', accent);
   bridge.setAttr('data-doctype', currentDoc.type);
   bridge.render(renderMarkdown(currentDoc.content));
+  publishStats(currentDoc.content);
 
   // 9. Global shortcuts
   bindGlobalShortcuts({
@@ -135,18 +153,22 @@ async function boot(): Promise<void> {
       currentDoc = { ...currentDoc, title };
       toolbar.setTitle(title);
     }
+    publishStats(content);
     bridge.render(renderMarkdown(content));
   }, PREVIEW_DEBOUNCE_MS);
 
   const savePending = debounce(async (content: string) => {
     try {
-      const updated = await updateDoc(currentDoc.id, {
+      const savedId = currentDoc.id;
+      const updated = await updateDoc(savedId, {
         content,
         title: currentDoc.title,
         type: currentDoc.type,
         typeLocked: currentDoc.typeLocked,
       });
-      if (updated) {
+      // Fence against a doc switch racing the in-flight save — only adopt the
+      // result if this doc is still the active one.
+      if (updated && updated.id === currentDoc.id) {
         currentDoc = updated;
         sidebar.setDocs(await listDocs());
         sidebar.setActive(currentDoc.id);
@@ -160,6 +182,7 @@ async function boot(): Promise<void> {
     if (id === currentDoc.id) return;
     // Make sure pending changes are flushed first
     savePending.flush();
+    previewPending.cancel();
     const next = await getDoc(id);
     if (!next) {
       toaster.show({ message: 'Document not found', variant: 'error' });
@@ -172,11 +195,13 @@ async function boot(): Promise<void> {
     toolbar.setType(currentDoc.type, !currentDoc.typeLocked);
     bridge.setAttr('data-doctype', currentDoc.type);
     bridge.render(renderMarkdown(currentDoc.content));
+    publishStats(currentDoc.content);
     sidebar.setActive(currentDoc.id);
   }
 
   async function createNewDoc(): Promise<void> {
     savePending.flush();
+    previewPending.cancel();
     const fresh = await createDoc({ title: 'Untitled', content: '' });
     currentDoc = fresh;
     editor.setDoc('');
@@ -185,6 +210,7 @@ async function boot(): Promise<void> {
     toolbar.setType(currentDoc.type, !currentDoc.typeLocked);
     bridge.setAttr('data-doctype', currentDoc.type);
     bridge.render('');
+    publishStats('');
     sidebar.setDocs(await listDocs());
     sidebar.setActive(currentDoc.id);
   }
@@ -233,6 +259,67 @@ async function boot(): Promise<void> {
     }
   }
 
+  function publishStats(content: string): void {
+    const words = content.trim() ? content.trim().split(/\s+/).length : 0;
+    const readTime = Math.max(1, Math.round(words / 200));
+    const headings = (content.match(/^#{1,6}\s/mg) ?? []).length;
+    sidebar.setStats({ words, readTime, headings });
+  }
+
+  function onUserPickTheme(t: DocTheme): void {
+    docTheme = t;
+    localStorage.setItem('studypdf:doctheme', t);
+    toolbar.setTheme(t);
+    bridge.setAttr('data-doctheme', t);
+    bridge.setAttr('data-theme', t === 'midnight' ? 'dark' : 'light');
+  }
+
+  function onUserPickAccent(hex: string): void {
+    accent = hex;
+    localStorage.setItem('studypdf:accent', hex);
+    document.documentElement.style.setProperty('--accent', hex);
+    bridge.setAttr('data-accent', hex);
+  }
+
+  async function doExportHtml(): Promise<void> {
+    toolbar.setExportEnabled(false);
+    try {
+      savePending.flush();
+      previewPending.flush();
+      const content = editor.getDoc();
+      const renderedHtml = await bridge.getHtml();
+      const bundle = await bundleForExport(renderedHtml, { doctheme: docTheme, doctype: currentDoc.type, accent });
+      const suggested = deriveTitle(content, 'StudyPDF');
+      const result = await window.api.exportHtml(bundle, suggested);
+      if (result.ok && result.path) {
+        toaster.show({
+          message: `Exported HTML to ${result.path}`,
+          variant: 'success',
+          action: { label: 'Show in folder', onClick: () => window.api.revealInFolder(result.path!) },
+          durationMs: 6000,
+        });
+      } else {
+        toaster.show({ message: `Export failed: ${result.error ?? 'unknown error'}`, variant: 'error' });
+      }
+    } catch (err) {
+      toaster.show({ message: `Export failed: ${(err as Error).message}`, variant: 'error' });
+    } finally {
+      toolbar.setExportEnabled(true);
+    }
+  }
+
+  async function doCopyHtml(): Promise<void> {
+    try {
+      previewPending.flush();
+      const renderedHtml = await bridge.getHtml();
+      const bundle = await bundleForExport(renderedHtml, { doctheme: docTheme, doctype: currentDoc.type, accent });
+      await navigator.clipboard.writeText(bundle);
+      toaster.show({ message: 'HTML copied to clipboard', variant: 'success', durationMs: 3000 });
+    } catch (err) {
+      toaster.show({ message: `Copy failed: ${(err as Error).message}`, variant: 'error' });
+    }
+  }
+
   async function doExport(): Promise<void> {
     toolbar.setExportEnabled(false);
     try {
@@ -243,7 +330,7 @@ async function boot(): Promise<void> {
       // Pull the iframe's currently-rendered DOM (Mermaid SVGs + KaTeX
       // already in place) so the export bundle is fully static.
       const renderedHtml = await bridge.getHtml();
-      const bundle = await bundleForExport(renderedHtml);
+      const bundle = await bundleForExport(renderedHtml, { doctheme: docTheme, doctype: currentDoc.type, accent });
       const suggested = deriveTitle(content, 'StudyPDF');
       const result = await window.api.exportPDF(bundle, suggested);
       if (result.ok && result.path) {

@@ -1,48 +1,15 @@
 @page {
   size: A4;
-  margin: 18mm 16mm;
+  /* Zero page margins: the document theme background must bleed edge-to-edge.
+     Content inset is restored via #root padding below. */
+  margin: 0;
 }
 
 @media print {
-  /* Force the canonical light/white palette regardless of UI theme. */
-  :root, [data-theme='dark'] {
-    --bg: #ffffff;
-    --bg-alt: #f7f8fa;
-    --bg-sunken: #eef0f4;
-    --text: #1a1a1a;
-    --text-muted: #4b5563;
-    --text-subtle: #6b7280;
-    --border: #e5e7eb;
-    --border-strong: #c8ccd2;
-    --accent: #4f46e5;
-    --accent-hover: #4338ca;
-    --accent-on: #ffffff;
-    --accent-soft: #eef2ff;
-    --accent-2: #0d9488;
-    --accent-2-soft: #ccfbf1;
-    --accent-3: #e11d48;
-    --accent-3-soft: #ffe4e6;
-    --accent-4: #d97706;
-    --accent-4-soft: #fef3c7;
-    --code-bg: #f6f8fa;
-    --code-text: #24292f;
-    --code-border: #e5e7eb;
-    --callout-note-bg: #eff6ff;
-    --callout-note-border: #2563eb;
-    --callout-warn-bg: #fffbeb;
-    --callout-warn-border: #d97706;
-    --callout-tip-bg: #f0fdf4;
-    --callout-tip-border: #16a34a;
-    --callout-danger-bg: #fef2f2;
-    --callout-danger-border: #dc2626;
-    --callout-info-bg: #ecfeff;
-    --callout-info-border: #0891b2;
-    --mark-bg: #fff59d;
-  }
-
+  /* WYSIWYG export: the document theme's own palette (bg, text, accents)
+     carries straight through to the PDF — no forced-light flattening.
+     print-color-adjust: exact keeps themed/callout backgrounds inked. */
   html, body {
-    background: #ffffff !important;
-    color: var(--text) !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
     orphans: 3;
@@ -52,7 +19,8 @@
   #root {
     max-width: none;
     margin: 0;
-    padding: 0;
+    /* Same inset the old @page margin provided, now inside the theme bg. */
+    padding: 18mm 16mm;
   }
 
   /* Keep headings with their content */

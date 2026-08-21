@@ -1,6 +1,11 @@
-/* Lecture / general — neutral defaults. Phase 4 will add full personality. */
+/* Lecture / general — the neutral baseline every other type deviates from:
+   default type scale, no tinting, gray blockquote rail. */
 [data-doctype='lecture'] #root {
   font-size: 15px;
 }
 [data-doctype='lecture'] h1 { font-size: 2em; }
 [data-doctype='lecture'] h2 { font-size: 1.5em; }
+
+[data-doctype='lecture'] blockquote {
+  border-left: 4px solid var(--type-lecture-fg);
+}

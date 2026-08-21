@@ -45,6 +45,20 @@ md.use(calloutsPlugin);
 md.use(svgAndFencesPlugin);
 md.use(autoTocPlugin);
 
+// Default markdown-it allows data:image/ only for gif/png/jpeg/webp. Extend it
+// to ANY image MIME so data-URI images (SVG snippets, raw pasted URIs) parse
+// into <img> instead of falling back to literal text. SVG loaded via <img> is
+// inert in browsers (no script execution, no external loads), and DOMPurify
+// re-checks the final HTML below, so this stays safe.
+const defaultValidateLink = md.validateLink;
+md.validateLink = (url: string) => {
+  const str = url.trim().toLowerCase();
+  if (str.startsWith('data:')) {
+    return /^data:image\/[a-z0-9.+-]+(?=[,;])/.test(str);
+  }
+  return defaultValidateLink(url);
+};
+
 const defaultLinkOpen =
   md.renderer.rules['link_open'] ??
   ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
@@ -63,9 +77,14 @@ md.renderer.rules['link_open'] = (tokens, idx, options, env, self) => {
 // Allow our custom idb-blob:// URIs on <img src> — DOMPurify strips unknown
 // protocols by default. The protocol is registered as privileged in main.ts.
 DOMPurify.addHook('uponSanitizeAttribute', (_node, hookEvent) => {
-  if (hookEvent.attrName === 'src' && typeof hookEvent.attrValue === 'string'
-      && hookEvent.attrValue.startsWith('idb-blob://')) {
-    hookEvent.forceKeepAttr = true;
+  if (hookEvent.attrName === 'src' && typeof hookEvent.attrValue === 'string') {
+    const value = hookEvent.attrValue;
+    // idb-blob:// is the app's own pasted-image protocol; data:image/ are
+    // data-URI images markdown-it now allows (see validateLink above). Both
+    // are safe: idb-blob is app-internal, and SVG-in-<img> is inert.
+    if (value.startsWith('idb-blob://') || value.startsWith('data:image/')) {
+      hookEvent.forceKeepAttr = true;
+    }
   }
 });
 

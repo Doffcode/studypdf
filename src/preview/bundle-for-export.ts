@@ -1,10 +1,15 @@
 import tokensCSS from '../styles/tokens.css?inline';
 import previewCSS from '../styles/preview.css?inline';
 import printCSS from '../styles/print.css?inline';
+import mlCSS from '../styles/templates/ml.css?inline';
+import csCSS from '../styles/templates/cs.css?inline';
+import mathCSS from '../styles/templates/math.css?inline';
 import lectureCSS from '../styles/templates/lecture.css?inline';
 import katexCSS from 'katex/dist/katex.min.css?inline';
 
-const ALL_CSS = [tokensCSS, previewCSS, printCSS, lectureCSS, katexCSS].join('\n');
+// All doc-type templates are inlined and scoped by [data-doctype='…'], so
+// only the active subject template takes effect in the export.
+const ALL_CSS = [tokensCSS, previewCSS, printCSS, mlCSS, csCSS, mathCSS, lectureCSS, katexCSS].join('\n');
 
 function bytesToBase64(bytes: Uint8Array): string {
   // Chunked to avoid stack overflow on large blobs.
@@ -44,6 +49,18 @@ async function inlineImages(html: string): Promise<string> {
   });
 }
 
+const DOC_THEMES = ['classic', 'paper', 'aurora', 'midnight', 'sunset'];
+const DOC_TYPES = ['ml', 'cs', 'math', 'lecture'];
+
+export interface BundleOptions {
+  /** Document theme id — defaults to 'classic'. */
+  doctheme?: string;
+  /** Subject template (ml/cs/math/lecture) — defaults to 'lecture'. */
+  doctype?: string;
+  /** Hex accent (#rrggbb) that becomes the document's --accent. */
+  accent?: string;
+}
+
 /**
  * Build a static, self-contained HTML document for printing to PDF.
  * The renderedHtml is the iframe's already-post-processed DOM (Mermaid
@@ -51,16 +68,24 @@ async function inlineImages(html: string): Promise<string> {
  * has zero async work to do before printing. Image references using the
  * idb-blob:// protocol are inlined as data: URLs here.
  */
-export async function bundleForExport(renderedHtml: string): Promise<string> {
+export async function bundleForExport(renderedHtml: string, opts: BundleOptions = {}): Promise<string> {
   const inlined = await inlineImages(renderedHtml);
+  const doctheme = opts.doctheme && DOC_THEMES.includes(opts.doctheme) ? opts.doctheme : 'classic';
+  const doctype = opts.doctype && DOC_TYPES.includes(opts.doctype) ? opts.doctype : 'lecture';
+  const theme = doctheme === 'midnight' ? 'dark' : 'light';
+  const accentCSS =
+    opts.accent && /^#[0-9a-f]{6}$/i.test(opts.accent)
+      ? `<style>body{--accent:${opts.accent};}</style>`
+      : '';
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
 <title>StudyPDF Export</title>
 <style>${ALL_CSS}</style>
+${accentCSS}
 </head>
-<body data-theme="light">
+<body data-theme="${theme}" data-doctheme="${doctheme}" data-doctype="${doctype}">
 <article id="root">${inlined}</article>
 </body>
 </html>`;

@@ -340,3 +340,182 @@ body.dragging-split { user-select: none; cursor: col-resize; }
   from { transform: translateY(8px); opacity: 0; }
   to   { transform: translateY(0);   opacity: 1; }
 }
+
+/* ============================================================
+   StudyPDF v0.2 — shell refinements (product look)
+   The shell is the "desk"; documents are the "paper".
+   ============================================================ */
+
+:where(button, select, input):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Sidebar brand */
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 14px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 14px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: var(--shadow-1);
+}
+.brand-name { font-weight: 700; font-size: 15px; letter-spacing: -0.01em; line-height: 1.15; }
+.brand-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+  margin-top: 2px;
+}
+
+/* Sidebar header (Documents + New) */
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 0;
+}
+.sidebar-title { margin-bottom: 0; }
+.new-btn {
+  flex-shrink: 0;
+  background: var(--accent);
+  color: var(--accent-on);
+  border-color: var(--accent);
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 6px;
+}
+.new-btn:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+/* Doc list — rounded rows, accent active bar */
+.doc-list { padding: 4px 6px 8px; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.doc-item { margin: 0 0 2px; border-radius: var(--radius); }
+.doc-item.active { background: var(--bg-sunken); box-shadow: inset 2px 0 0 var(--accent); }
+.doc-item.active .doc-item-title { font-weight: 600; }
+.doc-main { border-radius: var(--radius); gap: 8px; }
+
+/* Empty state */
+.doc-empty {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  margin: 10px 8px;
+  padding: 20px 12px;
+  font-size: 13px;
+  color: var(--text-subtle);
+}
+
+/* Stats footer — the notebook margin */
+.sidebar-footer {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+.stat {
+  background: var(--bg-sunken);
+  border-radius: var(--radius);
+  padding: 6px 4px 5px;
+  text-align: center;
+  min-width: 0;
+}
+.stat-value {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.stat-label {
+  display: block;
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-subtle);
+  margin-top: 2px;
+}
+
+/* Toolbar */
+.toolbar { padding: 0 10px 0 8px; }
+.primary-btn {
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+/* Theme chip (document theme picker) */
+.theme-chip {
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+}
+
+/* Accent color input */
+.accent-input {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: none;
+  cursor: pointer;
+}
+.accent-input::-webkit-color-swatch-wrapper { padding: 2px; }
+.accent-input::-webkit-color-swatch { border: none; border-radius: 4px; }
+
+/* Export "more" button */
+.more-btn { font-size: 18px; line-height: 1; }
+
+/* Document theme picker menu */
+.theme-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-2);
+  padding: 4px;
+  z-index: 20;
+  min-width: 160px;
+}
+.theme-menu.hidden { display: none; }
+.theme-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+}
+.theme-menu-item:hover { background: var(--bg-alt); }
+.theme-menu-item.selected { background: var(--bg-sunken); }
+.theme-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
+}

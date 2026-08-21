@@ -22,6 +22,8 @@
     "@codemirror/state": "^6.5.0",
     "@codemirror/theme-one-dark": "^6.1.2",
     "@codemirror/view": "^6.34.0",
+    "@fontsource-variable/inter": "^5.2.8",
+    "@fontsource-variable/jetbrains-mono": "^5.2.8",
     "@types/katex": "^0.16.8",
     "chart.js": "^4.5.1",
     "dompurify": "3.2.4",

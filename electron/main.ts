@@ -164,6 +164,18 @@ app.whenReady().then(() => {
     }
   });
 
+  ipcMain.handle('export:html', async (_e, payload: { html: string; suggestedName: string }) => {
+    try {
+      const dir = await ensureExportDir();
+      const base = safeName(payload.suggestedName.replace(/\.html$/i, ''));
+      const outPath = await uniquePath(dir, base, '.html');
+      await fs.writeFile(outPath, payload.html, 'utf-8');
+      return { ok: true, path: outPath };
+    } catch (err) {
+      return { ok: false, error: (err as Error).message ?? String(err) };
+    }
+  });
+
   ipcMain.handle('shell:reveal', (_e, p: string) => {
     shell.showItemInFolder(p);
     return { ok: true };

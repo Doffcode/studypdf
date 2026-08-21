@@ -15,6 +15,10 @@ interface Window {
       html: string,
       suggestedName: string
     ) => Promise<{ ok: boolean; path?: string; error?: string }>;
+    exportHtml: (
+      html: string,
+      suggestedName: string
+    ) => Promise<{ ok: boolean; path?: string; error?: string }>;
     revealInFolder: (filePath: string) => Promise<{ ok: boolean }>;
     getPlatform: () => Promise<string>;
     images: {

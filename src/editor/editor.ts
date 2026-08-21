@@ -1,4 +1,4 @@
-import { EditorState, type Extension } from '@codemirror/state';
+import { EditorState, Transaction, type Extension } from '@codemirror/state';
 import { EditorView, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection } from '@codemirror/view';
 import { imagePasteAndDrop } from './image-paste';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
@@ -72,7 +72,12 @@ export function createEditor(opts: EditorOptions): EditorHandle {
     view,
     getDoc: () => view.state.doc.toString(),
     setDoc: (doc: string) => {
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc } });
+      // Don't record the full-document swap in history — otherwise Ctrl+Z after
+      // switching docs resurrects the previous document's text.
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: doc },
+        annotations: Transaction.addToHistory.of(false),
+      });
     },
     setTheme: (theme: EditorTheme) => {
       if (theme === currentTheme) return;

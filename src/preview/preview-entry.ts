@@ -47,6 +47,25 @@ function tagImageRows(host: HTMLElement): void {
   }
 }
 
+// <canvas> elements serialize empty (their bitmap isn't part of innerHTML) —
+// rasterize drawn charts to <img> so the export bundle carries the pixels,
+// otherwise charts print as blank space.
+function rasterizeCharts(host: HTMLElement): void {
+  for (const canvas of Array.from(host.querySelectorAll<HTMLCanvasElement>('.chart canvas'))) {
+    try {
+      const dataUrl = canvas.toDataURL('image/png');
+      const img = document.createElement('img');
+      img.src = dataUrl;
+      img.alt = 'chart';
+      img.width = canvas.width;
+      img.height = canvas.height;
+      canvas.replaceWith(img);
+    } catch (err) {
+      console.warn('Chart rasterize failed:', err);
+    }
+  }
+}
+
 async function applyHtml(html: string): Promise<void> {
   // Cancel ALL previous in-flight renders — their DOM nodes are about to be
   // replaced, so any pending injection would target detached elements.
@@ -104,6 +123,10 @@ window.addEventListener('message', async (e: MessageEvent) => {
     case 'set-attr':
       if (typeof msg.name === 'string' && typeof msg.value === 'string') {
         document.body.setAttribute(msg.name, msg.value);
+        if (msg.name === 'data-accent' && /^#[0-9a-f]{6}$/i.test(msg.value)) {
+          // The accent is the user's "pen" color — flow it into the document.
+          document.body.style.setProperty('--accent', msg.value);
+        }
         if (msg.name === 'data-theme') {
           currentTheme = msg.value;
           // Theme change invalidates cached renders — clear & re-render
@@ -138,6 +161,9 @@ window.addEventListener('message', async (e: MessageEvent) => {
       } catch (err) {
         console.warn('Render barrier timeout while preparing export:', err);
       }
+      // Charts are <canvas> and serialize empty — swap them for <img> carrying
+      // the drawn pixels before handing the HTML to the export pipeline.
+      rasterizeCharts(root!);
       window.parent.postMessage(
         { type: 'html-response', id: msg.id, html: root!.innerHTML },
         '*',

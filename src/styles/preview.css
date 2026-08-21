@@ -178,7 +178,7 @@ figcaption { color: var(--text-muted); font-size: 0.9em; margin-top: 0.5em; }
   display: flex;
   justify-content: center;
 }
-.chart canvas { max-width: 100%; height: auto; }
+.chart canvas, .chart img { max-width: 100%; height: auto; }
 
 /* Image size shortcuts. Usage: ![alt](src){.s} / {.m} / {.l}
    Plain ![alt](src) with no class gets natural size, capped at full width. */
@@ -411,4 +411,117 @@ mark {
   font-size: 0.78em;
   white-space: pre-wrap;
   border-top: 1px solid var(--error-border, #fecaca);
+}
+
+/* ============================================================
+   Document themes — the "paper identity" of a note.
+   Each theme owns the paper + secondary palette; the user's
+   accent (--accent) always wins for the pen color.
+   ============================================================ */
+
+/* Derive accent-adjacent colors from the user's accent */
+body {
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --accent-hover: color-mix(in srgb, var(--accent) 85%, #000);
+  --accent-on: #ffffff;
+}
+
+/* Paper — warm cream stock, soft ink */
+body[data-doctheme='paper'] {
+  --bg: #faf8f2;
+  --bg-alt: #f2efe6;
+  --bg-subtle: #f5f2ea;
+  --bg-sunken: #ece8dc;
+  --text: #2a2620;
+  --text-muted: #5c5547;
+  --text-subtle: #8a8271;
+  --border: #e2dccb;
+  --border-strong: #ccc3ab;
+  --code-bg: #f1ede2;
+  --code-text: #2a2620;
+  --code-border: #e2dccb;
+  --accent-2: #a16207;  --accent-2-soft: #fef3c7;
+  --accent-3: #b91c1c;  --accent-3-soft: #fee2e2;
+  --accent-4: #15803d;  --accent-4-soft: #dcfce7;
+  --callout-note-bg: #eef3fb;    --callout-note-border: #3b6fc4;
+  --callout-warn-bg: #fbf3e0;    --callout-warn-border: #b7791f;
+  --callout-tip-bg: #eaf5e9;     --callout-tip-border: #3e8e4e;
+  --callout-danger-bg: #fbebe9;  --callout-danger-border: #c04a3b;
+  --callout-info-bg: #e8f4f5;    --callout-info-border: #2f7f8c;
+  --mark-bg: #fde68a;
+}
+
+/* Aurora — crisp white, vivid secondary colors */
+body[data-doctheme='aurora'] {
+  --bg: #ffffff;
+  --bg-alt: #f6f7fb;
+  --bg-subtle: #f9fafe;
+  --bg-sunken: #eef0f7;
+  --text: #1f2437;
+  --text-muted: #575e75;
+  --text-subtle: #8a90a8;
+  --border: #e3e6f0;
+  --border-strong: #c6ccdf;
+  --code-bg: #f5f6fb;
+  --code-text: #1f2437;
+  --code-border: #e3e6f0;
+  --accent-2: #7c3aed;  --accent-2-soft: #f1e8fe;
+  --accent-3: #db2777;  --accent-3-soft: #fce7f2;
+  --accent-4: #0891b2;  --accent-4-soft: #cffaff;
+  --callout-note-bg: #eff2fe;    --callout-note-border: #4f6fdb;
+  --callout-warn-bg: #fdf3df;    --callout-warn-border: #c98a1e;
+  --callout-tip-bg: #e8f8ec;     --callout-tip-border: #3d9e55;
+  --callout-danger-bg: #fceaea;  --callout-danger-border: #d0503f;
+  --callout-info-bg: #e2f5f9;    --callout-info-border: #2e8fa6;
+  --mark-bg: #fef08a;
+}
+
+/* Midnight — dark paper for screen reading (exports as-is) */
+body[data-doctheme='midnight'] {
+  --bg: #131519;
+  --bg-alt: #1a1d23;
+  --bg-subtle: #1b1f26;
+  --bg-sunken: #0e1013;
+  --text: #e4e7ee;
+  --text-muted: #a6adbb;
+  --text-subtle: #6e7686;
+  --border: #262a33;
+  --border-strong: #343a46;
+  --code-bg: #1c2028;
+  --code-text: #e4e7ee;
+  --code-border: #262a33;
+  --accent-2: #4ade80;  --accent-2-soft: #10251a;
+  --accent-3: #f87171;  --accent-3-soft: #2a1515;
+  --accent-4: #fbbf24;  --accent-4-soft: #2a200a;
+  --callout-note-bg: #16202e;    --callout-note-border: #5c8ad4;
+  --callout-warn-bg: #2a2212;    --callout-warn-border: #d9a441;
+  --callout-tip-bg: #12251b;     --callout-tip-border: #4caf68;
+  --callout-danger-bg: #2a1414;  --callout-danger-border: #d96a5e;
+  --callout-info-bg: #0f2730;    --callout-info-border: #3e9bae;
+  --mark-bg: #4a3b00;
+}
+
+/* Sunset — warm evening paper, amber + rose */
+body[data-doctheme='sunset'] {
+  --bg: #fdf7f1;
+  --bg-alt: #f8eee2;
+  --bg-subtle: #faf3e9;
+  --bg-sunken: #f3e5d4;
+  --text: #332419;
+  --text-muted: #6b5544;
+  --text-subtle: #977f6c;
+  --border: #eadcc8;
+  --border-strong: #d5bf9f;
+  --code-bg: #f6ebdd;
+  --code-text: #332419;
+  --code-border: #eadcc8;
+  --accent-2: #c2410c;  --accent-2-soft: #ffead5;
+  --accent-3: #b91c1c;  --accent-3-soft: #fee2e2;
+  --accent-4: #a16207;  --accent-4-soft: #fef3c7;
+  --callout-note-bg: #f2e8d9;    --callout-note-border: #8a6d3b;
+  --callout-warn-bg: #fcefd9;    --callout-warn-border: #c0742a;
+  --callout-tip-bg: #eaf2df;     --callout-tip-border: #5f8a3e;
+  --callout-danger-bg: #f9e3de;  --callout-danger-border: #bc4b37;
+  --callout-info-bg: #e4efe8;    --callout-info-border: #3f7a68;
+  --mark-bg: #ffd9a0;
 }

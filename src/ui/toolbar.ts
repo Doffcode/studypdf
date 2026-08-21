@@ -1,14 +1,30 @@
 import type { DocType } from '../store/db';
 
+export type DocTheme = 'classic' | 'paper' | 'aurora' | 'midnight' | 'sunset';
+
+export const DOC_THEMES: Array<{ id: DocTheme; label: string; swatch: string }> = [
+  { id: 'classic', label: 'Classic', swatch: 'linear-gradient(135deg,#ffffff,#eef0f4)' },
+  { id: 'paper', label: 'Paper', swatch: 'linear-gradient(135deg,#faf8f2,#e6dfc9)' },
+  { id: 'aurora', label: 'Aurora', swatch: 'linear-gradient(135deg,#ffffff,#c7d2fe)' },
+  { id: 'midnight', label: 'Midnight', swatch: 'linear-gradient(135deg,#20242d,#3a4252)' },
+  { id: 'sunset', label: 'Sunset', swatch: 'linear-gradient(135deg,#fdf7f1,#f0cf9f)' },
+];
+
 export interface ToolbarHandlers {
   onToggleSidebar: () => void;
-  onExport: () => void;
+  onExportPdf: () => void;
+  onExportHtml: () => void;
+  onCopyHtml: () => void;
   onTypeChange: (t: DocType) => void;
+  onThemeChange: (t: DocTheme) => void;
+  onAccentChange: (hex: string) => void;
 }
 
 export interface ToolbarApi {
   setTitle(title: string): void;
   setType(type: DocType, autoDetected: boolean): void;
+  setTheme(theme: DocTheme): void;
+  setAccent(hex: string): void;
   appendRight(node: HTMLElement): void;
   setExportEnabled(enabled: boolean): void;
 }
@@ -19,6 +35,13 @@ const TYPE_INFO: Record<DocType, { letter: string; label: string }> = {
   math: { letter: 'X', label: 'Math / Proofs' },
   lecture: { letter: 'L', label: 'Lecture / General' },
 };
+
+function buildMenu(button: HTMLElement, menu: HTMLElement): void {
+  button.addEventListener('click', (e) => {
+    e.stopPropagation();
+    menu.classList.toggle('hidden');
+  });
+}
 
 export function buildToolbar(parent: HTMLElement, handlers: ToolbarHandlers): ToolbarApi {
   parent.innerHTML = '';
@@ -43,14 +66,14 @@ export function buildToolbar(parent: HTMLElement, handlers: ToolbarHandlers): To
   const right = document.createElement('div');
   right.className = 'toolbar-right';
 
+  // Document type chip + menu
   const typeWrap = document.createElement('div');
   typeWrap.className = 'type-wrap';
-
   const typeChip = document.createElement('button');
   typeChip.className = 'type-chip';
   typeChip.type = 'button';
   typeChip.setAttribute('aria-haspopup', 'menu');
-
+  typeChip.title = 'Document type';
   const typeMenu = document.createElement('div');
   typeMenu.className = 'type-menu hidden';
   typeMenu.setAttribute('role', 'menu');
@@ -68,25 +91,92 @@ export function buildToolbar(parent: HTMLElement, handlers: ToolbarHandlers): To
     });
     typeMenu.append(item);
   });
-
-  typeChip.addEventListener('click', (e) => {
-    e.stopPropagation();
-    typeMenu.classList.toggle('hidden');
-  });
-  document.addEventListener('click', () => typeMenu.classList.add('hidden'));
-
+  buildMenu(typeChip, typeMenu);
   typeWrap.append(typeChip, typeMenu);
 
+  // Document theme picker
+  const themeWrap = document.createElement('div');
+  themeWrap.className = 'type-wrap';
+  const themeBtn = document.createElement('button');
+  themeBtn.className = 'btn icon-btn theme-chip';
+  themeBtn.type = 'button';
+  themeBtn.title = 'Document theme';
+  const themeMenu = document.createElement('div');
+  themeMenu.className = 'theme-menu hidden';
+  themeMenu.setAttribute('role', 'menu');
+
+  for (const t of DOC_THEMES) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'theme-menu-item';
+    item.dataset['theme'] = t.id;
+    item.setAttribute('role', 'menuitem');
+    const swatch = document.createElement('span');
+    swatch.className = 'theme-swatch';
+    swatch.style.background = t.swatch;
+    const label = document.createElement('span');
+    label.textContent = t.label;
+    item.append(swatch, label);
+    item.addEventListener('click', () => {
+      themeMenu.classList.add('hidden');
+      handlers.onThemeChange(t.id);
+    });
+    themeMenu.append(item);
+  }
+  buildMenu(themeBtn, themeMenu);
+  themeWrap.append(themeBtn, themeMenu);
+
+  // Accent color — the "pen" across app, preview and PDF
+  const accentInput = document.createElement('input');
+  accentInput.type = 'color';
+  accentInput.className = 'accent-input';
+  accentInput.value = '#4f46e5';
+  accentInput.title = 'Accent color — the "pen" across app, preview and PDF';
+  accentInput.addEventListener('input', () => handlers.onAccentChange(accentInput.value));
+
+  // Export group
+  const exportWrap = document.createElement('div');
+  exportWrap.className = 'type-wrap';
   const exportBtn = document.createElement('button');
   exportBtn.className = 'btn primary-btn';
   exportBtn.type = 'button';
   exportBtn.textContent = 'Export PDF';
-  exportBtn.addEventListener('click', handlers.onExport);
+  exportBtn.addEventListener('click', handlers.onExportPdf);
+  const moreBtn = document.createElement('button');
+  moreBtn.className = 'btn icon-btn more-btn';
+  moreBtn.type = 'button';
+  moreBtn.title = 'More export options';
+  moreBtn.textContent = '⋯';
+  const exportMenu = document.createElement('div');
+  exportMenu.className = 'type-menu hidden';
+  exportMenu.setAttribute('role', 'menu');
+  const htmlItem = document.createElement('button');
+  htmlItem.type = 'button';
+  htmlItem.className = 'type-menu-item';
+  htmlItem.textContent = 'Export HTML…';
+  htmlItem.addEventListener('click', () => {
+    exportMenu.classList.add('hidden');
+    handlers.onExportHtml();
+  });
+  const copyItem = document.createElement('button');
+  copyItem.type = 'button';
+  copyItem.className = 'type-menu-item';
+  copyItem.textContent = 'Copy HTML';
+  copyItem.addEventListener('click', () => {
+    exportMenu.classList.add('hidden');
+    handlers.onCopyHtml();
+  });
+  exportMenu.append(htmlItem, copyItem);
+  buildMenu(moreBtn, exportMenu);
+  exportWrap.append(exportBtn, moreBtn, exportMenu);
 
-  // Type chip intentionally not appended — single rendering pipeline handles all content.
-  void typeWrap;
-  right.append(exportBtn);
+  document.addEventListener('click', () => {
+    typeMenu.classList.add('hidden');
+    themeMenu.classList.add('hidden');
+    exportMenu.classList.add('hidden');
+  });
 
+  right.append(typeWrap, themeWrap, accentInput, exportWrap);
   parent.append(left, right);
 
   return {
@@ -105,6 +195,18 @@ export function buildToolbar(parent: HTMLElement, handlers: ToolbarHandlers): To
         const matches = (el as HTMLElement).dataset['type'] === type;
         el.classList.toggle('selected', matches);
       });
+    },
+    setTheme(theme: DocTheme): void {
+      const t = DOC_THEMES.find((x) => x.id === theme) ?? DOC_THEMES[0]!;
+      themeBtn.style.background = t.swatch;
+      themeBtn.title = `Document theme: ${t.label}`;
+      themeMenu.querySelectorAll('[data-theme]').forEach((el) => {
+        const matches = (el as HTMLElement).dataset['theme'] === theme;
+        el.classList.toggle('selected', matches);
+      });
+    },
+    setAccent(hex: string): void {
+      if (hex && /^#[0-9a-f]{6}$/i.test(hex)) accentInput.value = hex;
     },
     appendRight(node: HTMLElement): void {
       right.append(node);

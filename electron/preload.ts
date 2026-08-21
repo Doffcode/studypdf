@@ -3,6 +3,8 @@ import { contextBridge, ipcRenderer } from 'electron';
 const api = {
   exportPDF: (html: string, suggestedName: string): Promise<{ ok: boolean; path?: string; error?: string }> =>
     ipcRenderer.invoke('export:pdf', { html, suggestedName }),
+  exportHtml: (html: string, suggestedName: string): Promise<{ ok: boolean; path?: string; error?: string }> =>
+    ipcRenderer.invoke('export:html', { html, suggestedName }),
   revealInFolder: (filePath: string): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke('shell:reveal', filePath),
   getPlatform: (): Promise<NodeJS.Platform> => ipcRenderer.invoke('app:platform'),
