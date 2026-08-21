@@ -80,8 +80,15 @@ export async function touchOpened(id: string): Promise<void> {
 
 export function deriveTitle(content: string, fallback = 'Untitled'): string {
   const lines = content.split('\n');
-  for (const raw of lines) {
-    const line = raw.trim();
+  let i = 0;
+  // Skip a leading YAML frontmatter block (--- ... ---) if present.
+  if (lines[0]?.trim() === '---') {
+    i = 1;
+    while (i < lines.length && lines[i]!.trim() !== '---') i++;
+    i++; // skip past the closing ---
+  }
+  for (; i < lines.length; i++) {
+    const line = lines[i]!.trim();
     if (!line) continue;
     const h1 = line.match(/^#\s+(.+)$/);
     if (h1 && h1[1]) return h1[1].trim().slice(0, 120);

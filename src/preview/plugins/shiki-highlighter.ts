@@ -3,6 +3,7 @@ import { getSingletonHighlighter, type Highlighter } from 'shiki';
 const LANGS = [
   'python', 'typescript', 'javascript', 'tsx', 'jsx',
   'cpp', 'c', 'java', 'go', 'rust',
+  'kotlin', 'swift', 'ruby', 'php', 'csharp', 'scala', 'haskell',
   'sql', 'bash', 'shell',
   'json', 'yaml', 'markdown', 'html', 'css',
 ] as const;
@@ -29,6 +30,9 @@ export function warmHighlighter(): Promise<Highlighter> {
     }).then((h) => {
       highlighter = h;
       return h;
+    }).catch((err) => {
+      console.error('Shiki failed to warm:', err);
+      throw err;
     });
   }
   return highlighterPromise;
