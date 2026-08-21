@@ -79,34 +79,41 @@ async function applyHtml(html: string): Promise<void> {
   root!.innerHTML = html;
   tagImageRows(root!);
 
-  // Reset the barrier for the new cycle.
+  // Reset the barrier for the new cycle, then hold one slot for the whole
+  // cycle so an export arriving between Mermaid and Chart passes can't
+  // snapshot half-rendered content.
   barrier.reset();
-
-  // Run post-processors. Mermaid uses the centralized service which
-  // respects cancellation; Charts are synchronous enough to not need it.
-  try {
-    await renderMermaidIn(root!, barrier, currentTheme);
-  } catch (err) {
-    console.warn('Mermaid post-process error:', err);
-  }
-
-  // If a newer render arrived while we were running, don't bother with
-  // scroll restoration — it would fight the newer render.
-  if (gen !== renderGeneration) return;
+  const cycleKey = barrier.acquire('render-cycle');
 
   try {
-    await renderChartsIn(root!, barrier, currentTheme);
-  } catch (err) {
-    console.warn('Chart post-process error:', err);
-  }
+    // Run post-processors. Mermaid uses the centralized service which
+    // respects cancellation; Charts are synchronous enough to not need it.
+    try {
+      await renderMermaidIn(root!, barrier, currentTheme);
+    } catch (err) {
+      console.warn('Mermaid post-process error:', err);
+    }
 
-  if (gen !== renderGeneration) return;
-
-  requestAnimationFrame(() => {
+    // If a newer render arrived while we were running, don't bother with
+    // scroll restoration — it would fight the newer render.
     if (gen !== renderGeneration) return;
-    const max = Math.max(0, scrollEl.scrollHeight - window.innerHeight);
-    scrollEl.scrollTop = Math.max(0, Math.min(before, max));
-  });
+
+    try {
+      await renderChartsIn(root!, barrier, currentTheme);
+    } catch (err) {
+      console.warn('Chart post-process error:', err);
+    }
+
+    if (gen !== renderGeneration) return;
+
+    requestAnimationFrame(() => {
+      if (gen !== renderGeneration) return;
+      const max = Math.max(0, scrollEl.scrollHeight - window.innerHeight);
+      scrollEl.scrollTop = Math.max(0, Math.min(before, max));
+    });
+  } finally {
+    barrier.release(cycleKey);
+  }
 }
 
 window.addEventListener('message', async (e: MessageEvent) => {

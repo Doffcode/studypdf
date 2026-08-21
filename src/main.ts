@@ -16,6 +16,7 @@ import {
   lastOpened, touchOpened, deriveTitle,
   type DocRecord, type DocType,
 } from './store/docs';
+import { suggestType } from './types/detector';
 
 const PREVIEW_DEBOUNCE_MS = 150;
 const SAVE_DEBOUNCE_MS = 1000;
@@ -94,7 +95,7 @@ async function boot(): Promise<void> {
     onAccentChange: (hex) => onUserPickAccent(hex),
   });
   toolbar.setTitle(currentDoc.title);
-  toolbar.setType(currentDoc.type, !currentDoc.typeLocked);
+  toolbar.setType(currentDoc.type, false);
   toolbar.setTheme(docTheme);
   toolbar.setAccent(accent);
 
@@ -137,6 +138,7 @@ async function boot(): Promise<void> {
   bridge.setAttr('data-accent', accent);
   bridge.setAttr('data-doctype', currentDoc.type);
   bridge.render(renderMarkdown(currentDoc.content));
+  applyDetectedType(currentDoc.content);
   publishStats(currentDoc.content);
 
   // 9. Global shortcuts
@@ -154,6 +156,7 @@ async function boot(): Promise<void> {
       toolbar.setTitle(title);
     }
     publishStats(content);
+    applyDetectedType(content);
     bridge.render(renderMarkdown(content));
   }, PREVIEW_DEBOUNCE_MS);
 
@@ -192,8 +195,9 @@ async function boot(): Promise<void> {
     await touchOpened(currentDoc.id);
     editor.setDoc(currentDoc.content);
     toolbar.setTitle(currentDoc.title);
-    toolbar.setType(currentDoc.type, !currentDoc.typeLocked);
+    toolbar.setType(currentDoc.type, false);
     bridge.setAttr('data-doctype', currentDoc.type);
+    applyDetectedType(currentDoc.content);
     bridge.render(renderMarkdown(currentDoc.content));
     publishStats(currentDoc.content);
     sidebar.setActive(currentDoc.id);
@@ -207,7 +211,7 @@ async function boot(): Promise<void> {
     editor.setDoc('');
     editor.focus();
     toolbar.setTitle(currentDoc.title);
-    toolbar.setType(currentDoc.type, !currentDoc.typeLocked);
+    toolbar.setType(currentDoc.type, false);
     bridge.setAttr('data-doctype', currentDoc.type);
     bridge.render('');
     publishStats('');
@@ -256,6 +260,18 @@ async function boot(): Promise<void> {
       }
     } catch (err) {
       toaster.show({ message: `Save failed: ${(err as Error).message}`, variant: 'error' });
+    }
+  }
+
+  // Auto-detection: only applies while the user hasn't manually locked the type.
+  // Flips the doc type when the detector is confident enough.
+  function applyDetectedType(content: string): void {
+    if (currentDoc.typeLocked) return;
+    const t = suggestType(content, currentDoc.type, false);
+    if (t !== currentDoc.type) {
+      currentDoc = { ...currentDoc, type: t };
+      toolbar.setType(t, true);
+      bridge.setAttr('data-doctype', t);
     }
   }
 
