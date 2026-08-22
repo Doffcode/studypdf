@@ -92,6 +92,7 @@ function applyPalette(config: ChartConfiguration): void {
   });
 }
 
+const liveCharts = new Set<Chart>();
 const instances = new WeakMap<HTMLElement, Chart>();
 
 export async function renderChartsIn(
@@ -99,6 +100,15 @@ export async function renderChartsIn(
   barrier: RenderBarrier,
   theme: string,
 ): Promise<void> {
+  for (const chart of liveCharts) {
+    try {
+      chart.destroy();
+    } catch {
+      /* ignore */
+    }
+  }
+  liveCharts.clear();
+
   ensureRegistered();
   const isDark = theme === 'dark';
 
@@ -140,6 +150,7 @@ export async function renderChartsIn(
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('chart: 2d context unavailable');
       const chart = new Chart(ctx, config);
+      liveCharts.add(chart);
       instances.set(ph, chart);
     } catch (err) {
       ph.classList.remove('chart-pending');
@@ -150,3 +161,4 @@ export async function renderChartsIn(
     }
   }
 }
+

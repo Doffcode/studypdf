@@ -22,6 +22,7 @@ let currentTheme = 'light';
 // Monotonically increasing generation counter. Each new render bumps this;
 // previous renders check it to bail out if they are stale.
 let renderGeneration = 0;
+let lastRenderedHtml: string | null = null;
 
 logMermaidVersion();
 
@@ -67,6 +68,11 @@ function rasterizeCharts(host: HTMLElement): void {
 }
 
 async function applyHtml(html: string): Promise<void> {
+  if (html === lastRenderedHtml) {
+    return;
+  }
+  lastRenderedHtml = html;
+
   // Cancel ALL previous in-flight renders — their DOM nodes are about to be
   // replaced, so any pending injection would target detached elements.
   mermaidService.cancelAll('new render cycle');
@@ -129,6 +135,13 @@ window.addEventListener('message', async (e: MessageEvent) => {
 
     case 'set-attr':
       if (typeof msg.name === 'string' && typeof msg.value === 'string') {
+        // Mirror state attributes on BOTH the root and <body>: several rules
+        // in preview.css (e.g. `@media screen [data-theme='dark'] body`) match
+        // on an ANCESTOR, while others (`body[data-doctheme='midnight']`) need
+        // the attribute on <body> itself. Setting only one leaves the desk
+        // background light in midnight (light desk + dark paper = washed-out
+        // edges around diagrams).
+        document.documentElement.setAttribute(msg.name, msg.value);
         document.body.setAttribute(msg.name, msg.value);
         if (msg.name === 'data-accent' && /^#[0-9a-f]{6}$/i.test(msg.value)) {
           // The accent is the user's "pen" color — flow it into the document.

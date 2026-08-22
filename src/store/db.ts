@@ -29,9 +29,13 @@ const DB_VERSION = 1;
 
 let dbPromise: Promise<IDBPDatabase<StudyPDFDB>> | null = null;
 
-export function getDB(): Promise<IDBPDatabase<StudyPDFDB>> {
-  if (!dbPromise) {
-    dbPromise = openDB<StudyPDFDB>(DB_NAME, DB_VERSION, {
+function openWithTimeout(): Promise<IDBPDatabase<StudyPDFDB>> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(
+      () => reject(new Error('IndexedDB open timed out (blocked by another connection)')),
+      8000,
+    );
+    openDB<StudyPDFDB>(DB_NAME, DB_VERSION, {
       upgrade(db, oldVersion) {
         // v0 → v1: create docs store with two indexes.
         if (oldVersion < 1) {
@@ -47,6 +51,24 @@ export function getDB(): Promise<IDBPDatabase<StudyPDFDB>> {
       blocking() {
         console.warn('Another tab is upgrading IndexedDB; closing this connection.');
       },
+    }).then(
+      (db) => {
+        clearTimeout(t);
+        resolve(db);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
+}
+
+export function getDB(): Promise<IDBPDatabase<StudyPDFDB>> {
+  if (!dbPromise) {
+    dbPromise = openWithTimeout();
+    dbPromise.catch(() => {
+      dbPromise = null;
     });
   }
   return dbPromise;

@@ -40,14 +40,19 @@ export type DocPatch = Partial<Pick<DocRecord, 'title' | 'content' | 'type' | 't
 
 export async function updateDoc(id: string, patch: DocPatch): Promise<DocRecord | undefined> {
   const db = await getDB();
-  const existing = await db.get('docs', id);
-  if (!existing) return undefined;
+  const tx = db.transaction('docs', 'readwrite');
+  const existing = await tx.store.get(id);
+  if (!existing) {
+    await tx.done;
+    return undefined;
+  }
   const next: DocRecord = {
     ...existing,
     ...patch,
     updatedAt: Date.now(),
   };
-  await db.put('docs', next);
+  await tx.store.put(next);
+  await tx.done;
   return next;
 }
 
@@ -72,10 +77,15 @@ export async function lastOpened(): Promise<DocRecord | undefined> {
 
 export async function touchOpened(id: string): Promise<void> {
   const db = await getDB();
-  const existing = await db.get('docs', id);
-  if (!existing) return;
+  const tx = db.transaction('docs', 'readwrite');
+  const existing = await tx.store.get(id);
+  if (!existing) {
+    await tx.done;
+    return;
+  }
   existing.lastOpenedAt = Date.now();
-  await db.put('docs', existing);
+  await tx.store.put(existing);
+  await tx.done;
 }
 
 export function deriveTitle(content: string, fallback = 'Untitled'): string {

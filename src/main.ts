@@ -8,6 +8,7 @@ import { createThemeToggle, getStoredTheme, applyThemeToShell, type Theme } from
 import type { DocTheme } from './ui/toolbar';
 import { bindGlobalShortcuts } from './ui/shortcuts';
 import { createEditor, type EditorHandle } from './editor/editor';
+import { setImagePasteToaster, setImagePasteDocIdSource } from './editor/image-paste';
 import { FrameBridge } from './preview/frame-bridge';
 import { render as renderMarkdown } from './preview/pipeline';
 import { bundleForExport } from './preview/bundle-for-export';
@@ -22,7 +23,15 @@ import { isPro } from './lib/license';
 const PREVIEW_DEBOUNCE_MS = 150;
 const SAVE_DEBOUNCE_MS = 1000;
 
-function debounce<T extends (...args: any[]) => void>(fn: T, ms: number): T & { flush: () => void; cancel: () => void } {
+// Labels shown for each DocType (mirrors the toolbar's internal TYPE_INFO map).
+const TYPE_LABELS: Record<DocType, string> = {
+  ml: 'ML / Research',
+  cs: 'CS / Algorithms',
+  math: 'Math / Proofs',
+  lecture: 'Lecture / General',
+};
+
+function debounce<T extends (...args: any[]) => void>(fn: T, ms: number): T & { flush: () => any; cancel: () => void } {
   let timer: number | null = null;
   let lastArgs: any[] | null = null;
   const wrapped = ((...args: any[]) => {
@@ -34,7 +43,7 @@ function debounce<T extends (...args: any[]) => void>(fn: T, ms: number): T & { 
       lastArgs = null;
       fn(...(a as Parameters<T>));
     }, ms);
-  }) as T & { flush: () => void; cancel: () => void };
+  }) as T & { flush: () => any; cancel: () => void };
   wrapped.flush = () => {
     if (timer === null) return;
     window.clearTimeout(timer);
@@ -42,7 +51,7 @@ function debounce<T extends (...args: any[]) => void>(fn: T, ms: number): T & { 
     if (lastArgs) {
       const a = lastArgs;
       lastArgs = null;
-      fn(...(a as Parameters<T>));
+      return fn(...(a as Parameters<T>));
     }
   };
   wrapped.cancel = () => {
@@ -74,6 +83,7 @@ async function boot(): Promise<void> {
   const layout = buildLayout({ app: appEl });
   const bridge = new FrameBridge(layout.previewPane);
   const toaster = createToaster(layout.toasts);
+  setImagePasteToaster(toaster);
 
   // 3. Pick the doc to load: last opened, or create a new empty one
   let currentDoc: DocRecord;
@@ -84,6 +94,10 @@ async function boot(): Promise<void> {
   } else {
     currentDoc = await createDoc({ title: 'Welcome', content: WELCOME_DOC });
   }
+
+  // The image paste/drop handler needs the active doc id to fence its async
+  // insert against doc switches.
+  setImagePasteDocIdSource(() => currentDoc.id);
 
   // 4. Toolbar
   const toolbar = buildToolbar(layout.toolbar, {
@@ -125,7 +139,7 @@ async function boot(): Promise<void> {
     initialDoc: currentDoc.content,
     theme,
     actions: {
-      saveNow: () => savePending.flush(),
+      saveNow,
       exportPDF: () => doExport(),
     },
     onChange: (content) => {
@@ -146,8 +160,17 @@ async function boot(): Promise<void> {
 
   // 9. Global shortcuts
   bindGlobalShortcuts({
-    saveNow: () => savePending.flush(),
+    saveNow,
     exportPDF: () => doExport(),
+    newDocument: () => createNewDoc(),
+    toggleSidebar: () => layout.toggleSidebar(),
+    cycleView: () => {
+      const order = ['write', 'split', 'preview'] as const;
+      const stored = localStorage.getItem('studypdf:view');
+      const current = stored === 'write' || stored === 'preview' ? stored : 'split';
+      const next = order[(order.indexOf(current) + 1) % order.length]!;
+      layout.setView(next);
+    },
   });
 
   // ---------- Behaviour ----------
@@ -184,10 +207,26 @@ async function boot(): Promise<void> {
     }
   }, SAVE_DEBOUNCE_MS);
 
+  // Explicit save (Ctrl+S / Mod+S): flush pending edits and acknowledge.
+  // The 1s-debounced auto-save ticks intentionally do NOT toast (too noisy).
+  function saveNow(): void {
+    savePending.flush();
+    toaster.show({ message: 'Saved', variant: 'success', durationMs: 2000 });
+  }
+
+  // Commit any pending edits when the window is closed/hidden so the last few
+  // seconds of typing aren't lost (pagehide on close, visibilitychange on hide).
+  window.addEventListener('pagehide', () => {
+    savePending.flush();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') savePending.flush();
+  });
+
   async function switchToDoc(id: string): Promise<void> {
     if (id === currentDoc.id) return;
     // Make sure pending changes are flushed first
-    savePending.flush();
+    await savePending.flush();
     previewPending.cancel();
     const next = await getDoc(id);
     if (!next) {
@@ -207,70 +246,114 @@ async function boot(): Promise<void> {
   }
 
   async function createNewDoc(): Promise<void> {
-    savePending.flush();
-    previewPending.cancel();
-    const fresh = await createDoc({ title: 'Untitled', content: '' });
-    currentDoc = fresh;
-    editor.setDoc('');
-    editor.focus();
-    toolbar.setTitle(currentDoc.title);
-    toolbar.setType(currentDoc.type, false);
-    bridge.setAttr('data-doctype', currentDoc.type);
-    bridge.render('');
-    publishStats('');
-    sidebar.setDocs(await listDocs());
-    sidebar.setActive(currentDoc.id);
+    try {
+      await savePending.flush();
+      previewPending.cancel();
+      const fresh = await createDoc({ title: 'Untitled', content: '' });
+      currentDoc = fresh;
+      editor.setDoc('');
+      editor.focus();
+      toolbar.setTitle(currentDoc.title);
+      toolbar.setType(currentDoc.type, false);
+      bridge.setAttr('data-doctype', currentDoc.type);
+      bridge.render('');
+      publishStats('');
+      sidebar.setDocs(await listDocs());
+      sidebar.setActive(currentDoc.id);
+    } catch (err) {
+      toaster.show({ message: `Create failed: ${(err as Error).message}`, variant: 'error' });
+    }
   }
 
   async function importMarkdown(): Promise<void> {
-    const res = await window.api.importMarkdown();
-    if (!res.ok) {
-      if (!res.canceled) {
-        toaster.show({ message: `Import failed: ${res.error ?? 'unknown error'}`, variant: 'error' });
+    try {
+      const res = await window.api.importMarkdown();
+      if (!res.ok) {
+        if (!res.canceled) {
+          toaster.show({ message: `Import failed: ${res.error ?? 'unknown error'}`, variant: 'error' });
+        }
+        return;
       }
-      return;
+      await savePending.flush();
+      previewPending.cancel();
+      const doc = await createDoc({ title: res.name ?? 'Imported', content: res.content ?? '' });
+      currentDoc = doc;
+      editor.setDoc(doc.content);
+      editor.focus();
+      toolbar.setTitle(doc.title);
+      toolbar.setType(doc.type, false);
+      bridge.setAttr('data-doctype', doc.type);
+      bridge.render(renderMarkdown(doc.content));
+      publishStats(doc.content);
+      sidebar.setDocs(await listDocs());
+      sidebar.setActive(doc.id);
+      toaster.show({ message: `Imported "${doc.title}"`, variant: 'success', durationMs: 4000 });
+    } catch (err) {
+      toaster.show({ message: `Import failed: ${(err as Error).message}`, variant: 'error' });
     }
-    savePending.flush();
-    previewPending.cancel();
-    const doc = await createDoc({ title: res.name ?? 'Imported', content: res.content ?? '' });
-    currentDoc = doc;
-    editor.setDoc(doc.content);
-    editor.focus();
-    toolbar.setTitle(doc.title);
-    toolbar.setType(doc.type, false);
-    bridge.setAttr('data-doctype', doc.type);
-    bridge.render(renderMarkdown(doc.content));
-    publishStats(doc.content);
-    sidebar.setDocs(await listDocs());
-    sidebar.setActive(doc.id);
-    toaster.show({ message: `Imported "${doc.title}"`, variant: 'success', durationMs: 4000 });
   }
 
-  async function deleteWithUndo(id: string): Promise<void> {
-    const removed = await deleteDoc(id);
-    if (!removed) return;
-    sidebar.setDocs(await listDocs());
+  // Doc id with a pending delete-confirmation toast. Tracks which row the
+  // sidebar is asking about so a second click on the same row re-triggers it.
+  let pendingDeleteId: string | null = null;
 
-    // If we deleted the active doc, fall back to the next most-recent
-    if (id === currentDoc.id) {
-      const others = await listDocs();
-      if (others[0]) {
-        await switchToDoc(others[0].id);
-      } else {
-        await createNewDoc();
-      }
-    }
-    toaster.show({
-      message: `Deleted "${removed.title || 'Untitled'}"`,
-      action: {
-        label: 'Undo',
-        onClick: async () => {
-          await restoreDoc(removed);
-          sidebar.setDocs(await listDocs());
+  async function deleteWithUndo(id: string): Promise<void> {
+    try {
+      const doc = await getDoc(id);
+      if (!doc) return;
+      // First click never deletes immediately — show a confirm toast and only
+      // delete when its "Delete" action is clicked. A second click on the same
+      // row re-triggers a fresh confirm (the earlier toast may have been
+      // dismissed or timed out).
+      if (pendingDeleteId === id) pendingDeleteId = null;
+      pendingDeleteId = id;
+      toaster.show({
+        message: `Delete "${doc.title || 'Untitled'}"?`,
+        action: {
+          label: 'Delete',
+          onClick: () => performDelete(doc),
         },
-      },
-      durationMs: 5000,
-    });
+        durationMs: 5000,
+      });
+    } catch (err) {
+      toaster.show({ message: `Delete failed: ${(err as Error).message}`, variant: 'error' });
+    }
+  }
+
+  async function performDelete(doc: DocRecord): Promise<void> {
+    pendingDeleteId = null;
+    try {
+      const removed = await deleteDoc(doc.id);
+      if (!removed) return;
+      sidebar.setDocs(await listDocs());
+
+      // If we deleted the active doc, fall back to the next most-recent
+      if (doc.id === currentDoc.id) {
+        const others = await listDocs();
+        if (others[0]) {
+          await switchToDoc(others[0].id);
+        } else {
+          await createNewDoc();
+        }
+      }
+      toaster.show({
+        message: `Deleted "${removed.title || 'Untitled'}"`,
+        action: {
+          label: 'Undo',
+          onClick: async () => {
+            try {
+              await restoreDoc(removed);
+              sidebar.setDocs(await listDocs());
+            } catch (err) {
+              toaster.show({ message: `Restore failed: ${(err as Error).message}`, variant: 'error' });
+            }
+          },
+        },
+        durationMs: 5000,
+      });
+    } catch (err) {
+      toaster.show({ message: `Delete failed: ${(err as Error).message}`, variant: 'error' });
+    }
   }
 
   async function onUserPickType(t: DocType): Promise<void> {
@@ -299,6 +382,15 @@ async function boot(): Promise<void> {
       currentDoc = { ...currentDoc, type: t };
       toolbar.setType(t, true);
       bridge.setAttr('data-doctype', t);
+      // Surface the flip so it isn't silent; offer to lock it in.
+      toaster.show({
+        message: `Detected as ${TYPE_LABELS[t]}`,
+        action: {
+          label: 'Keep',
+          onClick: () => onUserPickType(t),
+        },
+        durationMs: 4000,
+      });
     }
   }
 
@@ -331,7 +423,7 @@ async function boot(): Promise<void> {
       previewPending.flush();
       const content = editor.getDoc();
       const renderedHtml = await bridge.getHtml();
-      const bundle = await bundleForExport(renderedHtml, { doctheme: docTheme, doctype: currentDoc.type, accent, pro: isPro() });
+      const bundle = await bundleForExport(renderedHtml, { doctheme: docTheme, doctype: currentDoc.type, accent, pro: isPro(), title: currentDoc.title });
       const suggested = deriveTitle(content, 'StudyPDF');
       const result = await window.api.exportHtml(bundle, suggested);
       if (result.ok && result.path) {
@@ -355,7 +447,7 @@ async function boot(): Promise<void> {
     try {
       previewPending.flush();
       const renderedHtml = await bridge.getHtml();
-      const bundle = await bundleForExport(renderedHtml, { doctheme: docTheme, doctype: currentDoc.type, accent, pro: isPro() });
+      const bundle = await bundleForExport(renderedHtml, { doctheme: docTheme, doctype: currentDoc.type, accent, pro: isPro(), title: currentDoc.title });
       await navigator.clipboard.writeText(bundle);
       toaster.show({ message: 'HTML copied to clipboard', variant: 'success', durationMs: 3000 });
     } catch (err) {
@@ -373,7 +465,7 @@ async function boot(): Promise<void> {
       // Pull the iframe's currently-rendered DOM (Mermaid SVGs + KaTeX
       // already in place) so the export bundle is fully static.
       const renderedHtml = await bridge.getHtml();
-      const bundle = await bundleForExport(renderedHtml, { doctheme: docTheme, doctype: currentDoc.type, accent, pro: isPro() });
+      const bundle = await bundleForExport(renderedHtml, { doctheme: docTheme, doctype: currentDoc.type, accent, pro: isPro(), title: currentDoc.title });
       const suggested = deriveTitle(content, 'StudyPDF');
       const result = await window.api.exportPDF(bundle, suggested);
       if (result.ok && result.path) {
@@ -421,6 +513,13 @@ def fib(n):
 | Electron | Desktop runtime |
 
 > Tip: hit **Ctrl+E** to export, **Ctrl+S** to save now.
+
+## Try these
+
+- **Import a .md file** — use **Import** in the sidebar to open an existing Markdown file
+- **Switch the doc theme** — the swatch menu in the toolbar flips between Classic, Paper, Aurora, Midnight and Sunset
+- **Watch the type chip** — the chip auto-detects whether a note is ML / CS / Math / Lecture as you type; click it to lock the type
+- **Pick an accent** — the color picker in the toolbar sets the "pen" color used for headings, links and the PDF export
 
 [^1]: Math, diagrams, charts and one-click PDF export are all built in.
 

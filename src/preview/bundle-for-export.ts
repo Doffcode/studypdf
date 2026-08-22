@@ -21,6 +21,15 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(s);
 }
 
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 async function inlineImages(html: string): Promise<string> {
   // Find every src="idb-blob://<id>" and replace with a data: URL.
   const pattern = /(<img\b[^>]*\bsrc=)(["'])idb-blob:\/\/([^"']+)\2/gi;
@@ -61,6 +70,8 @@ export interface BundleOptions {
   accent?: string;
   /** Pro flag: false coerces the export to the free tier (classic + lecture + watermark). */
   pro?: boolean;
+  /** Document title for the exported HTML's <title>. Defaults to 'StudyPDF Export'. */
+  title?: string;
 }
 
 /**
@@ -84,11 +95,12 @@ export async function bundleForExport(renderedHtml: string, opts: BundleOptions 
       : '';
   const watermarkCSS = `.sp-watermark{margin-top:28mm;padding-top:5mm;border-top:1px solid var(--border);color:var(--text-subtle);font-size:0.8em;text-align:center;}`;
   const watermark = pro ? '' : '\n<div class="sp-watermark">Made with StudyPDF &mdash; studypdf.app</div>';
+  const escapedTitle = opts.title ? escapeHtml(opts.title) : 'StudyPDF Export';
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>StudyPDF Export</title>
+<title>${escapedTitle}</title>
 <style>${ALL_CSS}\n${watermarkCSS}</style>
 ${accentCSS}
 </head>

@@ -15,6 +15,9 @@ export interface Toaster {
 }
 
 export function createToaster(container: HTMLElement): Toaster {
+  container.setAttribute('role', 'status');
+  container.setAttribute('aria-live', 'polite');
+
   return {
     show(opts: ToastOptions): void {
       const el = document.createElement('div');

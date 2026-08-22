@@ -1,6 +1,6 @@
 {
   "name": "studypdf",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Local-first markdown editor with PDF export, optimized for study notes",
   "author": {
     "name": "Shiva",
@@ -36,7 +36,7 @@
     "markdown-it-attrs": "4.3.1",
     "markdown-it-footnote": "4.0.0",
     "markdown-it-task-lists": "2.1.1",
-    "mermaid": "^10.9.1",
+    "mermaid": "^11.17.0",
     "shiki": "^1.29.2"
   },
   "devDependencies": {

@@ -45,6 +45,9 @@ export function buildLayout(opts: LayoutOptions): Layout {
   splitter.className = 'splitter';
   splitter.setAttribute('role', 'separator');
   splitter.setAttribute('aria-orientation', 'vertical');
+  splitter.setAttribute('aria-label', 'Split pane divider');
+  splitter.setAttribute('aria-valuemin', '15');
+  splitter.setAttribute('aria-valuemax', '85');
   splitter.tabIndex = 0;
 
   const previewPane = document.createElement('iframe');
@@ -58,6 +61,8 @@ export function buildLayout(opts: LayoutOptions): Layout {
 
   const toasts = document.createElement('div');
   toasts.className = 'toasts';
+  toasts.setAttribute('role', 'status');
+  toasts.setAttribute('aria-live', 'polite');
 
   app.append(sidebar, workspace, toasts);
 
@@ -72,8 +77,33 @@ export function buildLayout(opts: LayoutOptions): Layout {
   if (!Number.isFinite(ratio) || ratio < 0.15 || ratio > 0.85) ratio = 0.5;
   function applyRatio(): void {
     split.style.gridTemplateColumns = `${ratio * 100}% 6px ${(1 - ratio) * 100}%`;
+    splitter.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
   }
   applyRatio();
+
+  splitter.addEventListener('keydown', (e) => {
+    let handled = false;
+    const step = 0.05;
+    if (e.key === 'ArrowLeft') {
+      ratio = Math.max(0.15, Math.min(0.85, ratio - step));
+      handled = true;
+    } else if (e.key === 'ArrowRight') {
+      ratio = Math.max(0.15, Math.min(0.85, ratio + step));
+      handled = true;
+    } else if (e.key === 'Home') {
+      ratio = 0.15;
+      handled = true;
+    } else if (e.key === 'End') {
+      ratio = 0.85;
+      handled = true;
+    }
+
+    if (handled) {
+      e.preventDefault();
+      applyRatio();
+      localStorage.setItem(SPLIT_KEY, ratio.toString());
+    }
+  });
 
   let viewMode: ViewMode = 'split';
   const storedView = localStorage.getItem(VIEW_KEY);

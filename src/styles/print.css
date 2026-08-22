@@ -1,7 +1,8 @@
 @page {
-  size: A4;
-  /* Zero page margins: the document theme background must bleed edge-to-edge.
-     Content inset is restored via #root padding below. */
+  /* No hardcoded size here: the page dimensions come from the printToPDF
+     `pageSize` option (A4 vs Letter resolved from the OS locale), so US users
+     don't silently get A4. `preferCSSPageSize` only takes effect when a CSS
+     size IS present, so omitting it lets the option win. */
   margin: 0;
 }
 
@@ -34,6 +35,27 @@
   .mermaid, .chart-container, .render-error {
     page-break-inside: avoid;
     break-inside: avoid;
+  }
+
+  /* …but a block taller than one page must not lose its tail, so let the big
+     content containers break across pages while the small ones stay atomic. */
+  pre, table, .mermaid, figure {
+    page-break-inside: auto;
+    break-inside: auto;
+  }
+
+  /* Long code lines wrap instead of being clipped at the page edge. */
+  pre, .shiki {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* Tables: let overflowing cell content wrap, and keep rows from clipping. */
+  table {
+    overflow: visible;
+  }
+  th, td {
+    word-break: break-word;
   }
 
   /* Print-friendly link affordance: keep underline; show URL after external links */

@@ -50,28 +50,36 @@ async function ensureFontsInDir(targetFontsDir: string): Promise<void> {
   } catch { /* katex fonts unavailable */ }
 }
 
+function resolvePageSize(): 'Letter' | 'A4' {
+  // Resolve the default paper size from the OS locale. US-sized locales get
+  // Letter; everywhere else defaults to A4.
+  const locale = app.getLocale() || '';
+  return locale.startsWith('en-US') || locale.includes('US') ? 'Letter' : 'A4';
+}
+
 export async function exportPDF(html: string, outPath: string): Promise<void> {
-  const win = new BrowserWindow({
-    show: false,
-    webPreferences: {
-      offscreen: false,
-      sandbox: false,
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
-  });
-
   const tmpDir = path.join(app.getPath('temp'), 'studypdf');
-  await fs.mkdir(tmpDir, { recursive: true });
-
-  // Ensure fonts are present alongside the temp HTML so relative url(fonts/...)
-  // references in the inlined CSS resolve correctly.
-  await ensureFontsInDir(path.join(tmpDir, 'fonts'));
-
   const tmpFile = path.join(tmpDir, `export-${crypto.randomUUID()}.html`);
-  await fs.writeFile(tmpFile, html, 'utf8');
+  let win: BrowserWindow | null = null;
 
   try {
+    await fs.mkdir(tmpDir, { recursive: true });
+
+    // Ensure fonts are present alongside the temp HTML so relative url(fonts/...)
+    // references in the inlined CSS resolve correctly.
+    await ensureFontsInDir(path.join(tmpDir, 'fonts'));
+
+    win = new BrowserWindow({
+      show: false,
+      webPreferences: {
+        offscreen: false,
+        sandbox: false,
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+
+    await fs.writeFile(tmpFile, html, 'utf8');
     await win.loadURL(pathToFileURL(tmpFile).toString());
 
     await win.webContents.executeJavaScript(
@@ -87,12 +95,12 @@ export async function exportPDF(html: string, outPath: string): Promise<void> {
     );
 
     const pdf = await win.webContents.printToPDF({
-      pageSize: 'A4',
+      pageSize: resolvePageSize(),
       printBackground: true,
       preferCSSPageSize: true,
-      // No Chromium margin bands — the theme background must bleed edge-to-edge.
-      // Layout margins are handled by @page / #root padding in print.css.
-      margins: { marginType: 'none' },
+      // Reserve only a bottom band for the footer page-number strip; top and
+      // sides stay at 0 so the theme background still bleeds edge-to-edge.
+      margins: { marginType: 'custom', top: 0, bottom: 0.55, left: 0, right: 0 },
       displayHeaderFooter: true,
       headerTemplate: '<div></div>',
       footerTemplate:
@@ -104,7 +112,7 @@ export async function exportPDF(html: string, outPath: string): Promise<void> {
 
     await fs.writeFile(outPath, pdf);
   } finally {
-    if (!win.isDestroyed()) win.close();
+    if (win && !win.isDestroyed()) win.close();
     fs.unlink(tmpFile).catch(() => {});
   }
 }

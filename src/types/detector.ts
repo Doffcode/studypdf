@@ -61,6 +61,17 @@ function countCodeBlocks(text: string): { total: number; cs: number } {
   return { total: fences.length, cs };
 }
 
+// Short-doc guard: don't let a stray `$x$` or a single keyword flip a fresh
+// note into a specific type. Only trust non-lecture signals once there's
+// enough real content.
+const MIN_DETECT_CONTENT = 200;
+
+// Length of the actual content, ignoring code fences/inline code (code inside
+// backticks isn't signal-bearing for type detection) and surrounding whitespace.
+function contentLength(markdown: string): number {
+  return markdown.replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, '').trim().length;
+}
+
 export function detectType(markdown: string): Detection {
   const len = Math.max(1, markdown.length);
   const per1k = (n: number) => (n * 1000) / len;
@@ -104,10 +115,14 @@ export function detectType(markdown: string): Detection {
 
 // The detector only commits a suggestion when reasonably confident.
 // Below this threshold, the UI keeps the existing type.
-export const SUGGESTION_THRESHOLD = 0.35;
+export const SUGGESTION_THRESHOLD = 0.4;
 
 export function suggestType(markdown: string, current: DocType, locked: boolean): DocType {
   if (locked) return current;
+  // Minimum-content guard: on short docs a single `$x$` or one keyword would
+  // otherwise dominate the scores and flip the type. Hold at 'lecture' until
+  // there's enough signal-bearing content.
+  if (contentLength(markdown) < MIN_DETECT_CONTENT) return 'lecture';
   const d = detectType(markdown);
   return d.confidence >= SUGGESTION_THRESHOLD ? d.type : current;
 }

@@ -37,13 +37,131 @@ const DEFAULT_TIMEOUT_MS = 8_000;
 let mermaidInitialized = false;
 let lastTheme: MermaidTheme | null = null;
 
+// Mermaid's built-in `dark` theme mixes pure-black elements (gantt dates,
+// pie slices, radar curves, xychart background) with near-black fills that
+// vanish on the app's very dark "midnight" paper (#131519). Pushing explicit
+// themeVariables raises every one of those elements to a readable slate/indigo
+// palette, so the CSS in preview.css only has to fix the stragglers.
+const DARK_THEME_VARS = {
+  darkMode: true,
+  background: 'transparent',
+  // Flowchart / state / class nodes
+  primaryColor: '#232833',
+  primaryBorderColor: '#4b5563',
+  primaryTextColor: '#e4e7ee',
+  secondaryColor: '#2a3140',
+  secondaryBorderColor: '#4b5563',
+  secondaryTextColor: '#cbd2e0',
+  tertiaryColor: '#1a1f27',
+  tertiaryBorderColor: '#3a424a',
+  tertiaryTextColor: '#a6adbb',
+  // Clusters / subgraphs
+  clusterBkg: '#1a1f27',
+  clusterBorder: '#3a424a',
+  clusterTitleColor: '#c7ccd6',
+  // Edges & labels
+  lineColor: '#6e7686',
+  edgeLabelBackground: '#1a1f27',
+  defaultLinkColor: '#a6adbb',
+  labelBoxBkgColor: '#232833',
+  labelBoxBorderColor: '#4b5563',
+  labelTextColor: '#e4e7ee',
+  // Titles & text
+  titleColor: '#e4e7ee',
+  textColor: '#e4e7ee',
+  // Sequence actors & notes
+  actorBkg: '#232833',
+  actorBorder: '#4b5563',
+  actorTextColor: '#e4e7ee',
+  actorLineColor: '#a6adbb',
+  noteBkgColor: '#3a2d12',
+  noteBorderColor: '#8a6d1f',
+  noteTextColor: '#e4e7ee',
+  // Pie — high-chroma slices that pop against dark paper
+  pie1: '#818cf8',
+  pie2: '#38bdf8',
+  pie3: '#4ade80',
+  pie4: '#fbbf24',
+  pie5: '#f87171',
+  pie6: '#c084fc',
+  pie7: '#2dd4bf',
+  pie8: '#fb923c',
+  pieSectionTextColor: '#ffffff',
+  pieLegendTextColor: '#e4e7ee',
+  pieTitleTextColor: '#e4e7ee',
+  pieStrokeColor: '#131519',
+  pieStrokeWidth: '2px',
+  // XYChart scale colors
+  cScale0: '#818cf8',
+  cScale1: '#38bdf8',
+  cScale2: '#4ade80',
+  cScale3: '#fbbf24',
+  cScale4: '#f87171',
+} as const;
+
+// C4 boxes are painted by mermaid's *static* default config
+// (c4.person_bg_color = '#08427B', system_bg_color = '#1168BD', …), which it
+// writes inline with `!important`, so stylesheet overrides can never touch
+// them. Overriding the c4 config keys here makes mermaid bake the slate
+// palette straight into the inline styles. Internal elements keep the paper
+// card fill; external ones get a slightly lighter slate to preserve the
+// semantic "external = lighter" distinction.
+const C4_DARK = {
+  person_bg_color: '#232833',
+  person_border_color: '#4b5563',
+  system_bg_color: '#232833',
+  system_border_color: '#4b5563',
+  system_db_bg_color: '#232833',
+  system_db_border_color: '#4b5563',
+  system_queue_bg_color: '#232833',
+  system_queue_border_color: '#4b5563',
+  container_bg_color: '#232833',
+  container_border_color: '#4b5563',
+  container_db_bg_color: '#232833',
+  container_db_border_color: '#4b5563',
+  container_queue_bg_color: '#232833',
+  container_queue_border_color: '#4b5563',
+  component_bg_color: '#232833',
+  component_border_color: '#4b5563',
+  component_db_bg_color: '#232833',
+  component_db_border_color: '#4b5563',
+  component_queue_bg_color: '#232833',
+  component_queue_border_color: '#4b5563',
+  external_person_bg_color: '#2a3140',
+  external_person_border_color: '#5b6472',
+  external_system_bg_color: '#2a3140',
+  external_system_border_color: '#5b6472',
+  external_system_db_bg_color: '#2a3140',
+  external_system_db_border_color: '#5b6472',
+  external_system_queue_bg_color: '#2a3140',
+  external_system_queue_border_color: '#5b6472',
+  external_container_bg_color: '#2a3140',
+  external_container_border_color: '#5b6472',
+  external_container_db_bg_color: '#2a3140',
+  external_container_db_border_color: '#5b6472',
+  external_container_queue_bg_color: '#2a3140',
+  external_container_queue_border_color: '#5b6472',
+  external_component_bg_color: '#2a3140',
+  external_component_border_color: '#5b6472',
+  external_component_db_bg_color: '#2a3140',
+  external_component_db_border_color: '#5b6472',
+  external_component_queue_bg_color: '#2a3140',
+  external_component_queue_border_color: '#5b6472',
+} as const;
+
 function ensureInit(theme: MermaidTheme): void {
   if (mermaidInitialized && lastTheme === theme) return;
   const config: MermaidConfig = {
     startOnLoad: false,
     theme: theme === 'dark' ? 'dark' : 'default',
+    themeVariables: theme === 'dark' ? DARK_THEME_VARS : undefined,
+    c4: theme === 'dark' ? C4_DARK : undefined,
     securityLevel: 'loose',
-    fontFamily: 'inherit',
+    // Keep preview typography in sync with the app instead of mermaid's
+    // generic fallback stack.
+    fontFamily:
+      "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    fontSize: 14,
     // Deterministic IDs — we supply our own.
     deterministicIds: true,
   };
@@ -248,27 +366,31 @@ class MermaidServiceImpl {
   ): Promise<MermaidDiagnostic[]> {
     ensureInit(theme);
     const diagnostics: MermaidDiagnostic[] = [];
+    const CONCURRENCY_LIMIT = 4;
 
-    // Run renders in parallel but bounded — Mermaid has internal state but
-    // modern versions (10.9+) handle concurrent render() calls safely.
-    const results = await Promise.allSettled(
-      placeholders.map(({ node, source }) =>
-        this.hydrate(node, source, theme, signal),
-      ),
-    );
+    // Run renders in parallel with bounded concurrency (~4 at a time)
+    for (let i = 0; i < placeholders.length; i += CONCURRENCY_LIMIT) {
+      const chunk = placeholders.slice(i, i + CONCURRENCY_LIMIT);
+      const results = await Promise.allSettled(
+        chunk.map(({ node, source }) =>
+          this.hydrate(node, source, theme, signal),
+        ),
+      );
 
-    for (const r of results) {
-      if (r.status === 'fulfilled') {
-        diagnostics.push(r.value);
-        onDiagnostic?.(r.value);
-      } else {
-        const msg = r.reason instanceof Error ? r.reason.message : String(r.reason);
-        diagnostics.push({ id: 'batch-error', source: '', ok: false, error: msg, durationMs: 0 });
+      for (const r of results) {
+        if (r.status === 'fulfilled') {
+          diagnostics.push(r.value);
+          onDiagnostic?.(r.value);
+        } else {
+          const msg = r.reason instanceof Error ? r.reason.message : String(r.reason);
+          diagnostics.push({ id: 'batch-error', source: '', ok: false, error: msg, durationMs: 0 });
+        }
       }
     }
 
     return diagnostics;
   }
+
 
   // ---- Helpers ----
 

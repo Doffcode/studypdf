@@ -24,8 +24,9 @@
   font-style: normal;
 }
 
-/* Code chips and blocks tinted purple */
-[data-doctype='ml'] code {
+/* Inline code chips tinted purple — fenced blocks keep Shiki's own bg
+   (see cs.css for why the `:not(pre)` guard is required). */
+[data-doctype='ml'] :not(pre) > code {
   background: var(--type-ml-bg);
   color: var(--type-ml-fg);
   padding: 0.15em 0.4em;

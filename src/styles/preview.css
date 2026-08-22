@@ -42,8 +42,8 @@ h3 {
   padding-left: 0.6em;
 }
 h4 { font-size: 1.05em; color: var(--accent); }
-h5 { font-size: 1em; color: var(--text-muted); }
-h6 { font-size: 1em; color: var(--text-muted); }
+h5 { font-size: 0.95em; color: var(--text-muted); }
+h6 { font-size: 0.9em; color: var(--text-muted); }
 
 h1 .header-anchor, h2 .header-anchor, h3 .header-anchor,
 h4 .header-anchor, h5 .header-anchor, h6 .header-anchor {
@@ -98,6 +98,22 @@ pre code {
   padding: 0;
   font-size: inherit;
 }
+/* Consecutive code blocks (fences back-to-back, no label between) would
+   otherwise show two full borders ~1em apart (the UA pre margin) reading as
+   a double line. Collapse them into one stacked card: shared hairline, square
+   interior corners. `.shiki` selectors included because the .shiki card rule
+   re-declares border/radius at higher specificity than `pre + pre`. */
+pre + pre, .shiki + .shiki {
+  border-top: 0;
+  margin-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+pre:has(+ pre), .shiki:has(+ .shiki) {
+  margin-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
 
 /* Lists — accent-colored markers */
 ul, ol { padding-left: 1.6em; margin: 0 0 1em; }
@@ -128,6 +144,15 @@ thead th {
   color: var(--accent-on);
   font-weight: 600;
   border-color: var(--accent);
+}
+/* Accent-luminance-aware header ink. `--accent-on` follows the theme token,
+   but a light accent (dark-UI indigo-400 on a non-midnight doctheme) would
+   otherwise keep near-white text at ~3:1. When supported, pick the higher
+   contrast ink directly against the actual accent. */
+@supports (color: color-contrast(#fff vs #000, #fff)) {
+  thead th {
+    color: color-contrast(var(--accent) vs #0f1419, #ffffff);
+  }
 }
 tbody tr:nth-child(2n) td { background: var(--accent-soft); }
 
@@ -322,6 +347,100 @@ mark {
   height: auto;
 }
 
+/* ---- Mermaid contrast & legibility fixes ----
+   Mermaid's stock palettes paint some elements pure-black / near-black that
+   vanish against the dark "midnight" paper (#131519), and paint xychart bars
+   in pale #ECECFF that vanish on white paper. These scoped overrides fix the
+   known-broken cases without touching the rest of the diagram look. */
+
+/* Gantt axis/date text is hardcoded #000 by mermaid — invisible on dark paper. */
+[data-theme='dark'] .mermaid svg text[fill='#000'] {
+  fill: #c7ccd6 !important;
+}
+
+/* Gantt: too many date ticks collide at default size — shrink them. */
+.mermaid svg .tick text {
+  font-size: 9px;
+}
+
+/* Pie: dark theme assigns #0b0000 / #4d1037 slices that disappear. */
+[data-theme='dark'] .mermaid svg path.pieCircle[fill='#0b0000'] {
+  fill: #a78bfa !important;
+}
+[data-theme='dark'] .mermaid svg path.pieCircle[fill='#4d1037'] {
+  fill: #818cf8 !important;
+}
+[data-theme='dark'] .mermaid svg path.pieCircle {
+  stroke: #131519;
+  stroke-width: 2px;
+}
+
+/* Mindmap: near-black child-node backgrounds in dark theme. */
+[data-theme='dark'] .mermaid svg path.node-bkg {
+  fill: #232833 !important;
+  stroke: #4b5563 !important;
+}
+
+/* Radar (radar-beta): near-black curve fills + legend swatches in dark theme. */
+[data-theme='dark'] .mermaid svg path.radarCurve-0 {
+  fill: rgba(129, 140, 248, 0.32) !important;
+  stroke: #818cf8 !important;
+}
+[data-theme='dark'] .mermaid svg path.radarCurve-1 {
+  fill: rgba(56, 189, 248, 0.32) !important;
+  stroke: #38bdf8 !important;
+}
+[data-theme='dark'] .mermaid svg rect.radarLegendBox-0 {
+  fill: #818cf8 !important;
+}
+[data-theme='dark'] .mermaid svg rect.radarLegendBox-1 {
+  fill: #38bdf8 !important;
+}
+
+/* XYChart: opaque #333 chart box in dark theme, pale #ECECFF bars in light. */
+.mermaid svg rect.background {
+  fill: transparent !important;
+}
+.mermaid svg:has(rect.background) rect:not(.background) {
+  fill: var(--accent, #4f46e5) !important;
+}
+[data-theme='dark'] .mermaid svg:has(rect.background) rect:not(.background) {
+  fill: var(--accent, #818cf8) !important;
+}
+
+/* Flowchart/sequence node boxes: make boundaries visible on the dark paper. */
+[data-theme='dark'] .mermaid svg .node rect,
+[data-theme='dark'] .mermaid svg .node polygon,
+[data-theme='dark'] .mermaid svg .node path {
+  fill: #232833 !important;
+  stroke: #4b5563 !important;
+}
+
+/* Sequence: actor boxes — dark boxes in dark theme, and one consistent tint in light. */
+.mermaid svg rect.actor {
+  fill: #eef2ff !important;
+  stroke: #818cf8 !important;
+}
+[data-theme='dark'] .mermaid svg rect.actor {
+  fill: #232833 !important;
+  stroke: #3e4859 !important;
+}
+
+/* C4 boxes are colored by mermaid's *static* default config (person = #08427b,
+   system = #1168bd, …) written inline with `!important`, so no stylesheet can
+   override them. The dark-mode fix lives in mermaid-service.ts: the `c4`
+   config keys there make mermaid bake the slate palette inline directly. */
+
+/* Halo behind quadrant data-point labels & gitGraph commit labels so the
+   center axis line / branch lines stop slicing through the text. */
+.mermaid svg text[class*='point-label'],
+.mermaid svg text[class*='commit-label'] {
+  paint-order: stroke fill;
+  stroke: var(--bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
 /* Mermaid error diagnostic box */
 .mermaid-error {
   margin: 1em 0;
@@ -416,11 +535,12 @@ mark {
    accent (--accent) always wins for the pen color.
    ============================================================ */
 
-/* Derive accent-adjacent colors from the user's accent */
+/* Derive accent-adjacent colors from the user's accent. `--accent-on` is left
+   to the theme-aware token (tokens.css) so dark accents get white ink and
+   light accents get dark ink. */
 body {
   --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
   --accent-hover: color-mix(in srgb, var(--accent) 85%, #000);
-  --accent-on: #ffffff;
 }
 
 /* Paper — warm cream stock, soft ink */
@@ -532,7 +652,8 @@ body[data-doctheme='sunset'] {
   body {
     background: #e8e9ee;   /* desk behind the paper */
   }
-  [data-theme='dark'] body {
+  [data-theme='dark'] body,
+  body[data-theme='dark'] {
     background: #181b20;
   }
   #root {

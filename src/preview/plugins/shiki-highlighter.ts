@@ -19,6 +19,9 @@ const ALIASES: Record<string, string> = {
   'c++': 'cpp',
 };
 
+const SHIKI_CACHE_MAX = 200;
+const highlightCache = new Map<string, string>();
+
 let highlighterPromise: Promise<Highlighter> | null = null;
 let highlighter: Highlighter | null = null;
 
@@ -55,13 +58,31 @@ export function highlight(code: string, lang: string): string {
   const normalized = (ALIASES[lang] ?? lang).toLowerCase();
   const loaded = highlighter.getLoadedLanguages();
   const useLang = (loaded as readonly string[]).includes(normalized) ? normalized : 'text';
+
+  const cacheKey = `${useLang} ${code}`;
+  const cached = highlightCache.get(cacheKey);
+  if (cached !== undefined) {
+    highlightCache.delete(cacheKey);
+    highlightCache.set(cacheKey, cached);
+    return cached;
+  }
+
   try {
-    return highlighter.codeToHtml(code, {
+    const result = highlighter.codeToHtml(code, {
       lang: useLang,
       themes: { light: 'github-light', dark: 'github-dark' },
       defaultColor: false,
     });
+    if (highlightCache.size >= SHIKI_CACHE_MAX) {
+      const oldest = highlightCache.keys().next().value;
+      if (oldest !== undefined) {
+        highlightCache.delete(oldest);
+      }
+    }
+    highlightCache.set(cacheKey, result);
+    return result;
   } catch {
     return plainPre(code, lang ? `language-${lang}` : null);
   }
 }
+

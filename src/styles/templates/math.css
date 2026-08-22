@@ -26,6 +26,9 @@
 [data-doctype='math'] .katex-display {
   position: relative;
   overflow-x: auto;
+  /* Reserve room for the right-edge equation number so wide equations
+     don't run underneath it. */
+  padding-right: 2.5em;
   counter-increment: sp-eq;
 }
 [data-doctype='math'] .katex-display::after {

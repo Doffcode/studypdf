@@ -8,7 +8,23 @@ import { exportPDF } from './pdf-export';
 const VITE_DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL'];
 const isDev = !!VITE_DEV_SERVER_URL;
 
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024; // 20 MB
+
 let mainWindow: BrowserWindow | null = null;
+
+// Single-instance lock: the second instance must quit immediately and instead
+// tell the first instance to focus/restore its window.
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+}
 
 // Must run before app.whenReady() so the renderer can load <img src="idb-blob://...">.
 protocol.registerSchemesAsPrivileged([
@@ -104,6 +120,7 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  if (!gotTheLock) return; // a second instance is quitting; do not create windows/handlers
   protocol.handle('idb-blob', async (req) => {
     // Match scheme + (//)*?  + id (everything up to /, ?, #, or end).
     const m = req.url.match(/^idb-blob:\/*([^/?#]+)/i);
@@ -123,11 +140,21 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('images:save', async (_e, payload: { data: Uint8Array; mime: string }) => {
-    const ext = extFromMime(payload.mime || 'application/octet-stream');
-    const id = `${crypto.randomUUID()}.${ext}`;
-    const dir = await imagesDir();
-    await fs.writeFile(path.join(dir, id), Buffer.from(payload.data));
-    return { ok: true, id };
+    try {
+      if (!payload || !payload.data || payload.data.byteLength === 0) {
+        return { ok: false, error: 'no image data' };
+      }
+      if (payload.data.byteLength > MAX_IMAGE_BYTES) {
+        return { ok: false, error: `image exceeds ${Math.round(MAX_IMAGE_BYTES / (1024 * 1024))} MB limit` };
+      }
+      const ext = extFromMime(payload.mime || 'application/octet-stream');
+      const id = `${crypto.randomUUID()}.${ext}`;
+      const dir = await imagesDir();
+      await fs.writeFile(path.join(dir, id), Buffer.from(payload.data));
+      return { ok: true, id };
+    } catch (err) {
+      return { ok: false, error: (err as Error).message ?? String(err) };
+    }
   });
 
   ipcMain.handle('images:read', async (_e, id: string) => {

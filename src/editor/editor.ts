@@ -44,6 +44,10 @@ export function createEditor(opts: EditorOptions): EditorHandle {
     keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
     appKeymap(opts.actions),
     imagePasteAndDrop(),
+    EditorView.contentAttributes.of({
+      'aria-label': 'Markdown editor',
+      'aria-multiline': 'true',
+    }),
     EditorView.lineWrapping,
     EditorView.theme({
       '&': { height: '100%', fontSize: '14px' },

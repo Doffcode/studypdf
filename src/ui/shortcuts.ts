@@ -1,6 +1,9 @@
 export interface ShortcutHandlers {
   saveNow: () => void;
   exportPDF: () => void;
+  newDocument: () => void;
+  toggleSidebar: () => void;
+  cycleView: () => void;
 }
 
 export function bindGlobalShortcuts(h: ShortcutHandlers): () => void {
@@ -15,6 +18,15 @@ export function bindGlobalShortcuts(h: ShortcutHandlers): () => void {
     } else if (e.key === 'e') {
       e.preventDefault();
       h.exportPDF();
+    } else if (e.key === 'n') {
+      e.preventDefault();
+      h.newDocument();
+    } else if (e.key === 'b') {
+      e.preventDefault();
+      h.toggleSidebar();
+    } else if (e.key === 'V' && e.shiftKey) {
+      e.preventDefault();
+      h.cycleView();
     }
   };
   window.addEventListener('keydown', handler);

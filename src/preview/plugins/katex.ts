@@ -1,6 +1,9 @@
 import katex from 'katex';
 import type MarkdownIt from 'markdown-it';
 
+const KATEX_CACHE_MAX = 500;
+const katexCache = new Map<string, string>();
+
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -82,9 +85,33 @@ function blockMath(state: any, startLine: number, endLine: number, silent: boole
   return true;
 }
 
+function renderKatex(latex: string, displayMode: boolean): string {
+  const key = `${displayMode ? 'b' : 'i'}:${latex}`;
+  const cached = katexCache.get(key);
+  if (cached !== undefined) {
+    katexCache.delete(key);
+    katexCache.set(key, cached);
+    return cached;
+  }
+  const html = katex.renderToString(latex, {
+    throwOnError: false,
+    displayMode,
+    strict: 'ignore',
+    output: 'html',
+  });
+  if (katexCache.size >= KATEX_CACHE_MAX) {
+    const oldest = katexCache.keys().next().value;
+    if (oldest !== undefined) {
+      katexCache.delete(oldest);
+    }
+  }
+  katexCache.set(key, html);
+  return html;
+}
+
 function renderInline(latex: string): string {
   try {
-    return katex.renderToString(latex, { throwOnError: false, displayMode: false, strict: 'ignore', output: 'html' });
+    return renderKatex(latex, false);
   } catch (err) {
     return `<span class="render-error" title="${escapeHtml((err as Error).message)}">${escapeHtml('$' + latex + '$')}</span>`;
   }
@@ -92,12 +119,13 @@ function renderInline(latex: string): string {
 
 function renderBlock(latex: string): string {
   try {
-    const html = katex.renderToString(latex, { throwOnError: false, displayMode: true, strict: 'ignore', output: 'html' });
+    const html = renderKatex(latex, true);
     return `<div class="math-block">${html}</div>\n`;
   } catch (err) {
     return `<div class="render-error">${escapeHtml((err as Error).message)}\n\n${escapeHtml(latex)}</div>\n`;
   }
 }
+
 
 export default function katexPlugin(md: MarkdownIt): void {
   md.inline.ruler.after('escape', 'math_inline', inlineMath as any);
