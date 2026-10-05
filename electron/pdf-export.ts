@@ -98,9 +98,6 @@ export async function exportPDF(html: string, outPath: string): Promise<void> {
       pageSize: resolvePageSize(),
       printBackground: true,
       preferCSSPageSize: true,
-      // Reserve only a bottom band for the footer page-number strip; top and
-      // sides stay at 0 so the theme background still bleeds edge-to-edge.
-      margins: { marginType: 'custom', top: 0, bottom: 0.55, left: 0, right: 0 },
       displayHeaderFooter: true,
       headerTemplate: '<div></div>',
       footerTemplate:

@@ -100,6 +100,7 @@ async function boot(): Promise<void> {
   setImagePasteDocIdSource(() => currentDoc.id);
 
   // 4. Toolbar
+  let editor: EditorHandle;
   const toolbar = buildToolbar(layout.toolbar, {
     onToggleSidebar: () => layout.toggleSidebar(),
     onExportPdf: () => doExport(),
@@ -109,6 +110,7 @@ async function boot(): Promise<void> {
     onThemeChange: (t) => onUserPickTheme(t),
     onAccentChange: (hex) => onUserPickAccent(hex),
     onViewChange: (mode) => layout.setView(mode),
+    onInsertPageBreak: () => editor?.insertPageBreak(),
   });
   toolbar.setTitle(currentDoc.title);
   toolbar.setType(currentDoc.type, false);
@@ -134,13 +136,14 @@ async function boot(): Promise<void> {
   sidebar.setActive(currentDoc.id);
 
   // 7. Editor
-  const editor: EditorHandle = createEditor({
+  editor = createEditor({
     parent: layout.editorPane,
     initialDoc: currentDoc.content,
     theme,
     actions: {
       saveNow,
       exportPDF: () => doExport(),
+      insertPageBreak: () => editor?.insertPageBreak(),
     },
     onChange: (content) => {
       previewPending(content);

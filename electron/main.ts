@@ -12,12 +12,14 @@ const MAX_IMAGE_BYTES = 20 * 1024 * 1024; // 20 MB
 
 let mainWindow: BrowserWindow | null = null;
 
+const isCli = process.argv.includes('--cli');
+
 // Single-instance lock: the second instance must quit immediately and instead
-// tell the first instance to focus/restore its window.
-const gotTheLock = app.requestSingleInstanceLock();
-if (!gotTheLock) {
+// tell the first instance to focus/restore its window (GUI mode only).
+const gotTheLock = isCli ? true : app.requestSingleInstanceLock();
+if (!isCli && !gotTheLock) {
   app.quit();
-} else {
+} else if (!isCli) {
   app.on('second-instance', () => {
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
@@ -119,7 +121,145 @@ function createWindow(): void {
   }
 }
 
-app.whenReady().then(() => {
+async function runCli(): Promise<void> {
+  const args = process.argv.slice(process.argv.indexOf('--cli') + 1);
+  if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
+    console.log(`
+StudyPDF CLI - Compile Markdown to publication-quality PDF
+
+Usage:
+  studypdf <input.md> [output.pdf] [options]
+
+Options:
+  --theme <name>     Theme: classic, paper, aurora, midnight, sunset (default: classic)
+  --type <name>      Document type: auto, ml, cs, math, lecture (default: auto)
+  --accent <hex>     Hex accent color, e.g. #4f46e5 or #0d9488
+  -o, --out <path>   Output PDF path (defaults to same directory as input file)
+  --help, -h         Show this help message
+`);
+    app.exit(0);
+    return;
+  }
+
+  let inputPath = '';
+  let outputPath = '';
+  let theme = 'classic';
+  let doctype = 'auto';
+  let accent = '';
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    if (arg === '--theme' && args[i + 1]) {
+      theme = args[++i]!;
+    } else if (arg.startsWith('--theme=')) {
+      theme = arg.slice(8);
+    } else if (arg === '--type' && args[i + 1]) {
+      doctype = args[++i]!;
+    } else if (arg.startsWith('--type=')) {
+      doctype = arg.slice(7);
+    } else if (arg === '--accent' && args[i + 1]) {
+      accent = args[++i]!;
+    } else if (arg.startsWith('--accent=')) {
+      accent = arg.slice(9);
+    } else if ((arg === '-o' || arg === '--out') && args[i + 1]) {
+      outputPath = args[++i]!;
+    } else if (!arg.startsWith('-')) {
+      if (!inputPath) inputPath = arg;
+      else if (!outputPath) outputPath = arg;
+    }
+  }
+
+  if (!inputPath) {
+    console.error('Error: No input markdown file specified.');
+    app.exit(1);
+    return;
+  }
+
+  const resolvedInput = path.resolve(inputPath);
+  try {
+    await fs.access(resolvedInput);
+  } catch {
+    console.error(`Error: Cannot read input file at "${resolvedInput}"`);
+    app.exit(1);
+    return;
+  }
+
+  const inputDir = path.dirname(resolvedInput);
+  const baseName = path.basename(resolvedInput, path.extname(resolvedInput));
+  const targetPdf = outputPath ? path.resolve(outputPath) : path.join(inputDir, `${baseName}.pdf`);
+
+  await fs.mkdir(path.dirname(targetPdf), { recursive: true });
+  const markdown = await fs.readFile(resolvedInput, 'utf-8');
+
+  const win = new BrowserWindow({
+    show: false,
+    width: 1200,
+    height: 900,
+    webPreferences: {
+      sandbox: false,
+      contextIsolation: false,
+      nodeIntegration: false,
+    },
+  });
+
+  const previewPath = path.join(__dirname, '../dist/preview.html');
+  await win.loadURL(pathToFileURL(previewPath).toString());
+
+  await win.webContents.executeJavaScript(`
+    new Promise((resolve, reject) => {
+      let attempts = 0;
+      const interval = setInterval(() => {
+        if (window.__studypdfCli) {
+          clearInterval(interval);
+          resolve(true);
+        } else if (++attempts > 50) {
+          clearInterval(interval);
+          reject(new Error('Timed out waiting for StudyPDF preview engine to mount'));
+        }
+      }, 100);
+    })
+  `);
+
+  const bundleResult = (await win.webContents.executeJavaScript(`
+    window.__studypdfCli.renderAndBundle(${JSON.stringify(markdown)}, {
+      doctheme: ${JSON.stringify(theme)},
+      doctype: ${JSON.stringify(doctype)},
+      accent: ${JSON.stringify(accent)}
+    })
+  `)) as { html: string; doctype: string; title: string };
+
+  await exportPDF(bundleResult.html, targetPdf);
+
+  // Also save a copy in ~/Documents/StudyPDF as default catalog
+  try {
+    const defaultDocDir = path.join(app.getPath('documents'), 'StudyPDF');
+    await fs.mkdir(defaultDocDir, { recursive: true });
+    const docCopyPath = path.join(defaultDocDir, `${baseName}.pdf`);
+    if (path.resolve(targetPdf) !== path.resolve(docCopyPath)) {
+      await fs.copyFile(targetPdf, docCopyPath).catch(() => {});
+    }
+  } catch {
+    // Non-critical
+  }
+
+  console.log(`✓ Successfully compiled: ${targetPdf}`);
+  console.log(`  Title: "${bundleResult.title}" | Detected Type: ${bundleResult.doctype} | Theme: ${theme}`);
+
+  win.destroy();
+  app.exit(0);
+}
+
+app.whenReady().then(async () => {
+  if (isCli) {
+    try {
+      await runCli();
+    } catch (err) {
+      console.error('StudyPDF CLI error:', err);
+      app.exit(1);
+    }
+    return;
+  }
+
   if (!gotTheLock) return; // a second instance is quitting; do not create windows/handlers
   protocol.handle('idb-blob', async (req) => {
     // Match scheme + (//)*?  + id (everything up to /, ?, #, or end).

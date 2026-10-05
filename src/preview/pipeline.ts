@@ -9,6 +9,7 @@ import svgAndFencesPlugin from './plugins/svg-and-fences';
 import calloutsPlugin from './plugins/callouts';
 import highlightMarkPlugin from './plugins/highlight-mark';
 import autoTocPlugin from './plugins/auto-toc';
+import pageBreakPlugin from './plugins/page-break';
 import { highlight, warmHighlighter } from './plugins/shiki-highlighter';
 
 // Kick off Shiki load at module init. Renders before it resolves use a plain
@@ -44,6 +45,7 @@ md.use(highlightMarkPlugin);
 md.use(calloutsPlugin);
 md.use(svgAndFencesPlugin);
 md.use(autoTocPlugin);
+md.use(pageBreakPlugin);
 
 // Default markdown-it allows data:image/ only for gif/png/jpeg/webp. Extend it
 // to ANY image MIME so data-URI images (SVG snippets, raw pasted URIs) parse
@@ -116,7 +118,14 @@ const ADD_ATTR = [
 ];
 
 export function render(markdown: string): string {
-  const raw = md.render(markdown);
+  let content = markdown;
+  if (content.startsWith('---')) {
+    const end = content.indexOf('\n---', 3);
+    if (end !== -1) {
+      content = content.slice(end + 4).trimStart();
+    }
+  }
+  const raw = md.render(content);
   const clean = DOMPurify.sanitize(raw, {
     USE_PROFILES: { html: true, svg: true, svgFilters: true, mathMl: true },
     ADD_TAGS,

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -e
+
+STUDYPDF_DIR="/home/shiva/Projects/studypdf"
+ELECTRON="$STUDYPDF_DIR/node_modules/.bin/electron"
+MAIN_JS="$STUDYPDF_DIR/dist-electron/main.js"
+
+if [ ! -f "$MAIN_JS" ]; then
+  echo "Building StudyPDF dist files..."
+  (cd "$STUDYPDF_DIR" && npm run build)
+fi
+
+# Run with xvfb-run if headless (no DISPLAY)
+if [ -z "$DISPLAY" ]; then
+  exec xvfb-run -a "$ELECTRON" "$MAIN_JS" --cli "$@"
+else
+  exec "$ELECTRON" "$MAIN_JS" --cli "$@"
+fi

@@ -1,6 +1,6 @@
 {
   "name": "studypdf",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Local-first markdown editor with PDF export, optimized for study notes",
   "author": {
     "name": "Shiva",

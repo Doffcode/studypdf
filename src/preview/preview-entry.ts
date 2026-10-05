@@ -10,6 +10,10 @@ import { RenderBarrier } from './render-barrier';
 import { renderMermaidIn } from './plugins/mermaid-runtime';
 import { renderChartsIn } from './plugins/chart-runtime';
 import { mermaidService, logMermaidVersion } from './mermaid-service';
+import { render as renderMarkdown } from './pipeline';
+import { bundleForExport } from './bundle-for-export';
+import { detectType } from '../types/detector';
+import { deriveTitle } from '../store/docs';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('preview: #root element missing');
@@ -209,3 +213,69 @@ window.addEventListener('message', async (e: MessageEvent) => {
 });
 
 window.parent.postMessage({ type: 'ready' }, '*');
+ 
+declare global {
+  interface Window {
+    __studypdfCli?: {
+      renderAndBundle: (
+        markdown: string,
+        opts?: {
+          doctheme?: string;
+          doctype?: string;
+          accent?: string;
+          title?: string;
+        },
+      ) => Promise<{ html: string; doctype: string; title: string }>;
+    };
+  }
+}
+
+window.__studypdfCli = {
+  renderAndBundle: async (markdown: string, opts = {}) => {
+    const detected =
+      !opts.doctype || opts.doctype === 'auto'
+        ? detectType(markdown).type
+        : (opts.doctype as any);
+    const doctheme = opts.doctheme || 'classic';
+    const accent = opts.accent || '';
+    const title = opts.title || deriveTitle(markdown, 'StudyPDF Document');
+
+    document.documentElement.setAttribute('data-doctype', detected);
+    document.body.setAttribute('data-doctype', detected);
+    document.documentElement.setAttribute('data-doctheme', doctheme);
+    document.body.setAttribute('data-doctheme', doctheme);
+    currentTheme = doctheme === 'midnight' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', currentTheme);
+    document.body.setAttribute('data-theme', currentTheme);
+
+    if (accent && /^#[0-9a-f]{6}$/i.test(accent)) {
+      document.body.style.setProperty('--accent', accent);
+    }
+
+    // Convert markdown to HTML
+    const html = renderMarkdown(markdown);
+    await applyHtml(html);
+
+    // Wait for RenderBarrier (Mermaid diagrams, Chart.js)
+    try {
+      await barrier.waitForAll(25_000);
+    } catch (err) {
+      console.warn('RenderBarrier timeout:', err);
+    }
+
+    // Rasterize charts to image tags
+    rasterizeCharts(root!);
+
+    // Bundle for export with inlined CSS, fonts, and pro=true (clean export without watermark)
+    const bundle = await bundleForExport(root!.innerHTML, {
+      doctheme,
+      doctype: detected,
+      accent,
+      pro: true,
+      title,
+    });
+
+    return { html: bundle, doctype: detected, title };
+  },
+};
+

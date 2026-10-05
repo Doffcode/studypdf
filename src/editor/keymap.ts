@@ -4,6 +4,7 @@ import type { Extension } from '@codemirror/state';
 export interface EditorActions {
   saveNow: () => void;
   exportPDF: () => void;
+  insertPageBreak?: () => void;
 }
 
 export function appKeymap(actions: EditorActions): Extension {
@@ -22,6 +23,17 @@ export function appKeymap(actions: EditorActions): Extension {
       run: () => {
         actions.exportPDF();
         return true;
+      },
+    },
+    {
+      key: 'Mod-Enter',
+      preventDefault: true,
+      run: () => {
+        if (actions.insertPageBreak) {
+          actions.insertPageBreak();
+          return true;
+        }
+        return false;
       },
     },
   ]);

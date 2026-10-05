@@ -20,6 +20,7 @@ export interface ToolbarHandlers {
   onThemeChange: (t: DocTheme) => void;
   onAccentChange: (hex: string) => void;
   onViewChange: (mode: ViewMode) => void;
+  onInsertPageBreak?: () => void;
 }
 
 export interface ToolbarApi {
@@ -276,7 +277,18 @@ export function buildToolbar(parent: HTMLElement, handlers: ToolbarHandlers): To
     closeExportMenu();
   });
 
-  right.append(viewWrap, typeWrap, themeWrap, accentWrap, exportWrap);
+  // Page break button
+  const pageBreakBtn = document.createElement('button');
+  pageBreakBtn.className = 'btn';
+  pageBreakBtn.type = 'button';
+  pageBreakBtn.title = 'Insert manual page break (Ctrl+Enter)';
+  pageBreakBtn.setAttribute('aria-label', 'Insert page break');
+  pageBreakBtn.innerHTML = '<span style="font-size:12px;margin-right:4px;">⎘</span>Break';
+  pageBreakBtn.addEventListener('click', () => {
+    if (handlers.onInsertPageBreak) handlers.onInsertPageBreak();
+  });
+
+  right.append(viewWrap, pageBreakBtn, typeWrap, themeWrap, accentWrap, exportWrap);
   parent.append(left, right);
 
   return {

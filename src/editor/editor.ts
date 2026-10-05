@@ -15,6 +15,7 @@ export interface EditorHandle {
   getDoc(): string;
   setDoc(doc: string): void;
   setTheme(theme: EditorTheme): void;
+  insertPageBreak(): void;
   focus(): void;
   destroy(): void;
 }
@@ -72,6 +73,18 @@ export function createEditor(opts: EditorOptions): EditorHandle {
     parent: opts.parent,
   });
 
+  function doInsertPageBreak(): void {
+    const mainSel = view.state.selection.main;
+    const insertText = '\n\n\\pagebreak\n\n';
+    view.dispatch({
+      changes: { from: mainSel.from, to: mainSel.to, insert: insertText },
+      selection: { anchor: mainSel.from + insertText.length },
+    });
+    view.focus();
+  }
+
+  opts.actions.insertPageBreak = doInsertPageBreak;
+
   return {
     view,
     getDoc: () => view.state.doc.toString(),
@@ -89,6 +102,7 @@ export function createEditor(opts: EditorOptions): EditorHandle {
       const next = buildState(view.state.doc.toString(), theme);
       view.setState(next);
     },
+    insertPageBreak: doInsertPageBreak,
     focus: () => view.focus(),
     destroy: () => view.destroy(),
   };

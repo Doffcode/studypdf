@@ -1,9 +1,10 @@
 @page {
-  /* No hardcoded size here: the page dimensions come from the printToPDF
-     `pageSize` option (A4 vs Letter resolved from the OS locale), so US users
-     don't silently get A4. `preferCSSPageSize` only takes effect when a CSS
-     size IS present, so omitting it lets the option win. */
-  margin: 0;
+  /* Print margins across every page in the PDF:
+     18mm top, 16mm right, 18mm bottom, 16mm left.
+     This ensures every page has consistent breathing room,
+     prevents headings and callouts from slamming into the page edges,
+     and reserves clean space for the bottom page-number footer strip. */
+  margin: 18mm 16mm 18mm 16mm;
 }
 
 @media print {
@@ -18,30 +19,75 @@
   }
 
   #root {
-    max-width: none;
-    margin: 0;
-    /* Same inset the old @page margin provided, now inside the theme bg. */
-    padding: 18mm 16mm;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 0;
   }
 
-  /* Keep headings with their content */
-  h1, h2, h3, h4 {
-    page-break-after: avoid;
-    break-after: avoid;
+  /* Keep headings with their content — never leave an orphan heading */
+  h1, h2, h3, h4, h5, h6 {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
   }
 
-  /* Don't split atomic blocks across pages */
-  pre, table, figure, blockquote,
-  .mermaid, .chart-container, .render-error {
-    page-break-inside: avoid;
-    break-inside: avoid;
+  /* Keep horizontal dividers with their following section */
+  hr {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
   }
 
-  /* …but a block taller than one page must not lose its tail, so let the big
-     content containers break across pages while the small ones stay atomic. */
-  pre, table, .mermaid, figure {
-    page-break-inside: auto;
-    break-inside: auto;
+  /* Keep atomic blocks intact: if an element fits in the remaining space of the
+     current page, it stays there. It is ONLY pushed to the next page if its height
+     exceeds the remaining page height, ensuring it is never sliced in half. */
+  .mermaid,
+  .mermaid-pending,
+  .mermaid svg,
+  figure,
+  .svg-block,
+  .chart,
+  .chart-pending,
+  .chart-container,
+  .chart canvas,
+  .chart img,
+  .callout,
+  aside.callout,
+  .katex-display,
+  div.katex-display,
+  blockquote,
+  table,
+  tr,
+  .auto-toc,
+  .render-error {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Scale standalone diagrams and charts so they fit comfortably on a single page
+     without clipping or overflowing past the bottom margin. */
+  .mermaid svg,
+  .chart canvas,
+  .chart img,
+  figure.svg-block svg {
+    max-height: 230mm !important;
+    max-width: 100% !important;
+    height: auto !important;
+    object-fit: contain !important;
+  }
+
+  /* Manual Page Breaks (via \pagebreak, \newpage, or <!-- pagebreak -->) */
+  .page-break {
+    display: block !important;
+    page-break-before: always !important;
+    break-before: page !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    visibility: hidden !important;
+  }
+  .page-break::after,
+  .page-break::before {
+    display: none !important;
   }
 
   /* Long code lines wrap instead of being clipped at the page edge. */
